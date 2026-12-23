@@ -3,7 +3,7 @@
 <head>
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width, initial-scale=1">
-<title>Yule XR Drone Show Designer (v3 • 25 Formations)</title>
+<title>Yule XR Drone Show Designer (v4 • 24 Formations)</title>
 <link rel="icon" href="data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 32 32'%3E%3Crect width='32' height='32' rx='6' fill='%23020510'/%3E%3Cpath d='M16 2 L19 13 L30 16 L19 19 L16 30 L13 19 L2 16 L13 13 Z' fill='%23ffd600'/%3E%3C/svg%3E">
 <style>
 :root { color-scheme: dark; }
@@ -102,20 +102,20 @@ body.xr-active #hud { display: none !important; }
 <body>
 <div id="panel"></div>
 <div id="hud">
-  <span class="hud-badge" title="Yule Drone Show v3 • 25 Refined Formations + Unified CW Wheels + Multi-Movement Chromatic Finale">Yule v3 • 25 Formations</span>
+  <span class="hud-badge" title="Yule Drone Show v4 • 24 Formations + Unified CW Wheels + Multi-Movement Chromatic Finale">Yule v4 • 24 Formations</span>
   <button id="btn-play">Pause</button>
-  <select id="scene-select" title="Jump to any of the 25 Yule Formations"></select>
-  <input id="time-scrub" type="range" min="0" max="245" step="0.1" value="0">
-  <span id="hud-status">Loading 25 Yule formations...</span>
-  <button class="quick-jump" data-scene-idx="0" title="Refined World Tree (Tile 1)">1. Tree</button>
-  <button class="quick-jump" data-scene-idx="5" title="Twin Ravens — Synced Sway (Tile 17)">6. Ravens</button>
-  <button class="quick-jump" data-scene-idx="6" title="Refined Freyja's Falcon (Tile 22)">7. Falcon</button>
-  <button class="quick-jump" data-scene-idx="7" title="Sleipnir — Smooth Elastic Gallop (Tile 4)">8. Sleipnir</button>
-  <button class="quick-jump" data-scene-idx="9" title="Flaming Sword (Tile 21)">10. Sword</button>
-  <button class="quick-jump" data-scene-idx="12" title="Yule Log (Tile 9)">13. Yule Log</button>
-  <button class="quick-jump" data-scene-idx="13" title="Refined Yule Horn (Tile 34)">14. Horn</button>
-  <button class="quick-jump" data-scene-idx="20" title="CW Circular Finale Sequence (Tiles 3→11→25→8)">21. CW Wheels ↻</button>
-  <button class="quick-jump gold" data-scene-idx="24" title="Rustic Celtic MERRY YULE">25. MERRY YULE</button>
+  <select id="scene-select" title="Jump to any of the 24 Yule Formations"></select>
+  <input id="time-scrub" type="range" min="0" max="237" step="0.1" value="0">
+  <span id="hud-status">Loading 24 Yule formations...</span>
+  <button class="quick-jump" data-scene-idx="0" title="Opening Formation: Elder Runes (Tile 2)">1. Runes</button>
+  <button class="quick-jump" data-scene-idx="4" title="Twin Ravens — Synced Sway (Tile 17)">5. Ravens</button>
+  <button class="quick-jump" data-scene-idx="5" title="Freyja's Falcon (Tile 22)">6. Falcon</button>
+  <button class="quick-jump" data-scene-idx="6" title="Sleipnir — Smooth Elastic Gallop (Tile 4)">7. Sleipnir</button>
+  <button class="quick-jump" data-scene-idx="8" title="Flaming Sword (Tile 21)">9. Sword</button>
+  <button class="quick-jump" data-scene-idx="11" title="Yule Log (Tile 9)">12. Yule Log</button>
+  <button class="quick-jump" data-scene-idx="12" title="Yule Horn (Tile 34)">13. Horn</button>
+  <button class="quick-jump" data-scene-idx="19" title="CW Circular Finale Sequence (Tiles 3→11→25→8)">20. CW Wheels ↻</button>
+  <button class="quick-jump gold" data-scene-idx="23" title="Rustic Celtic MERRY YULE">24. MERRY YULE</button>
   <button class="quick-jump gold" data-jump-finale="1" title="Multi-Movement Chromatic Fireworks Finale">★ Finale</button>
   <button id="btn-export" class="primary">Export GLB</button>
 </div>
@@ -125,7 +125,7 @@ import * as THREE from "three";
 import { OrbitControls } from "three/addons/controls/OrbitControls.js";
 import { VRButton } from "three/addons/webxr/VRButton.js";
 import { GLTFExporter } from "three/addons/exporters/GLTFExporter.js";
-import * as ShapesModule from "./shapes.js?v=yule_25_formations_v3";
+import * as ShapesModule from "./shapes.js?v=yule_24_formations_v4";
 
 const GOLDEN = ShapesModule.GOLDEN || (Math.PI * (3 - Math.sqrt(5)));
 
@@ -301,44 +301,43 @@ function assignMinimalPaths(currentPos, rawTargets, rawSwatches, count) {
   return { positions: assigned, swatches: assignedSwatches };
 }
 
-// 25 Curated Yule Formations in a cohesive 5-Act narrative arc (Solar symbols lead right into Rustic Celtic MERRY YULE)
+// 24 Curated Yule Formations in a cohesive 5-Act narrative arc (Elder Runes opens, Solar wheels lead into Rustic Celtic MERRY YULE)
 const SPIN_TILES = new Set([6, 3, 11, 25, 8]);
 
 const SHOW_SCENES = [
-  // Act I: The Sacred Tree & Winter Cosmos
-  { tNum: 1,  name: "1. World Tree",         palette: ["#d8883c", "#00e640", "#ffe033", "#ffd600"], motion: "aurora_ribbon" },
-  { tNum: 2,  name: "2. Elder Runes",        palette: ["#ffd600", "#00e5ff", "#ffffff"],            motion: "starlight_burst" },
-  { tNum: 6,  name: "3. Vegvísir Compass",   palette: ["#ffc400", "#00e5ff"],                       motion: "cw_swirl" },
-  { tNum: 7,  name: "4. Seiðr Moon Staff",   palette: ["#ffffff", "#c67c38", "#00b0ff"],            motion: "lunar_arc" },
+  // Act I: Runic Invocation & Winter Cosmos
+  { tNum: 2,  name: "1. Elder Runes",        palette: ["#ffd600", "#00e5ff", "#ffffff"],            motion: "starlight_burst" },
+  { tNum: 6,  name: "2. Vegvísir Compass",   palette: ["#ffc400", "#00e5ff"],                       motion: "cw_swirl" },
+  { tNum: 7,  name: "3. Seiðr Moon Staff",   palette: ["#ffffff", "#c67c38", "#00b0ff"],            motion: "lunar_arc" },
 
   // Act II: Mythic Creatures & Guardians of Winter
-  { tNum: 12, name: "5. Winter Wolf",        palette: ["#4fc3f7", "#ffffff", "#fff59d", "#b3ecff"], motion: "blizzard_swirl" },
-  { tNum: 17, name: "6. Huginn & Muninn",    palette: ["#1e6bff", "#00d8ff", "#ffc400", "#b86828"], motion: "winged_sweep" },
-  { tNum: 22, name: "7. Freyja's Falcon",    palette: ["#3388ff", "#00e5ff", "#ff2244", "#ffd600", "#ffffff"], motion: "lunar_arc" },
-  { tNum: 4,  name: "8. Sleipnir",           palette: ["#ffffff", "#1e9bff"],                       motion: "cascade_wave" },
-  { tNum: 15, name: "9. Gjallarhorn",        palette: ["#ffab00", "#00e5ff", "#ffffff"],            motion: "celtic_swirl" },
-  { tNum: 21, name: "10. Flaming Sword",     palette: ["#ffffff", "#ff1744", "#ff5500", "#ffab00", "#ffd600"], motion: "fire_spiral" },
+  { tNum: 12, name: "4. Winter Wolf",        palette: ["#4fc3f7", "#ffffff", "#fff59d", "#b3ecff"], motion: "blizzard_swirl" },
+  { tNum: 17, name: "5. Huginn & Muninn",    palette: ["#1e6bff", "#00d8ff", "#ffc400", "#b86828"], motion: "winged_sweep" },
+  { tNum: 22, name: "6. Freyja's Falcon",    palette: ["#3388ff", "#00e5ff", "#ff2244", "#ffd600", "#ffffff"], motion: "lunar_arc" },
+  { tNum: 4,  name: "7. Sleipnir",           palette: ["#ffffff", "#1e9bff"],                       motion: "cascade_wave" },
+  { tNum: 15, name: "8. Gjallarhorn",        palette: ["#ffab00", "#00e5ff", "#ffffff"],            motion: "celtic_swirl" },
+  { tNum: 21, name: "9. Flaming Sword",      palette: ["#ffffff", "#ff1744", "#ff5500", "#ffab00", "#ffd600"], motion: "fire_spiral" },
 
   // Act III: Modraniht & The Warm Hearth
-  { tNum: 27, name: "11. Solstice Lantern",  palette: ["#ffab00", "#ff3d00", "#ffee58"],            motion: "fire_spiral" },
-  { tNum: 30, name: "12. Mother's Night",    palette: ["#ff1744", "#ffb74d", "#fff8e1"],            motion: "aurora_ribbon" },
-  { tNum: 9,  name: "13. Yule Log",          palette: ["#c67c38", "#00e640", "#ff1744", "#fff176", "#ffd600"], motion: "fire_spiral" },
-  { tNum: 34, name: "14. Yule Horn",         palette: ["#ffd600", "#ff1744", "#00e640"],            motion: "blizzard_swirl" },
-  { tNum: 13, name: "15. Yule Goat",         palette: ["#ffc400", "#ffffff", "#ff8f00"],            motion: "celtic_swirl" },
-  { tNum: 24, name: "16. Yule Stocking",     palette: ["#ff1744", "#ffffff", "#ffc400", "#00e640"], motion: "cascade_wave" },
+  { tNum: 27, name: "10. Solstice Lantern",  palette: ["#ffab00", "#ff3d00", "#ffee58"],            motion: "fire_spiral" },
+  { tNum: 30, name: "11. Mother's Night",    palette: ["#ff1744", "#ffb74d", "#fff8e1"],            motion: "aurora_ribbon" },
+  { tNum: 9,  name: "12. Yule Log",          palette: ["#c67c38", "#00e640", "#ff1744", "#fff176", "#ffd600"], motion: "fire_spiral" },
+  { tNum: 34, name: "13. Yule Horn",         palette: ["#ffd600", "#ff1744", "#00e640"],            motion: "blizzard_swirl" },
+  { tNum: 13, name: "14. Yule Goat",         palette: ["#ffc400", "#ffffff", "#ff8f00"],            motion: "celtic_swirl" },
+  { tNum: 24, name: "15. Yule Stocking",     palette: ["#ff1744", "#ffffff", "#ffc400", "#00e640"], motion: "cascade_wave" },
 
   // Act IV: Evergreen Traditions & Festive Joys
-  { tNum: 28, name: "17. Yule Tree",         palette: ["#00e640", "#ffe54c"],                       motion: "solstice_helix" },
-  { tNum: 26, name: "18. Evergreen Wreath",  palette: ["#00e640", "#ff1744", "#ffe033"],            motion: "cw_swirl" },
-  { tNum: 5,  name: "19. Yule Star",         palette: ["#ffc400", "#fff59d", "#ff1744", "#00e640"], motion: "starlight_burst" },
-  { tNum: 23, name: "20. Yule Bell",         palette: ["#ffd600", "#ff1744", "#00e640"],            motion: "cw_swirl" },
+  { tNum: 28, name: "16. Yule Tree",         palette: ["#00e640", "#ffe54c"],                       motion: "solstice_helix" },
+  { tNum: 26, name: "17. Evergreen Wreath",  palette: ["#00e640", "#ff1744", "#ffe033"],            motion: "cw_swirl" },
+  { tNum: 5,  name: "18. Yule Star",         palette: ["#ffc400", "#fff59d", "#ff1744", "#00e640"], motion: "starlight_burst" },
+  { tNum: 23, name: "19. Yule Bell",         palette: ["#ffd600", "#ff1744", "#00e640"],            motion: "cw_swirl" },
 
   // Act V: Sacred Wheels, Returning Sun & Yule Blessing (Unified Clockwise Rotation & Fluid CW Swirl Transitions)
-  { tNum: 3,  name: "21. Brísingamen Ring",  palette: ["#ffc400", "#ff1744", "#2979ff", "#00e676", "#ffee58"], motion: "cw_swirl" },
-  { tNum: 11, name: "22. Sun & Moon Dragons",palette: ["#ffd600", "#ff1744", "#1e6bff", "#ffffff"], motion: "cw_swirl" },
-  { tNum: 25, name: "23. Yule Sun Wheel",    palette: ["#ffd600", "#ff1744"],                       motion: "cw_swirl" },
-  { tNum: 8,  name: "24. Solstice Sun",      palette: ["#fff176", "#ffc400", "#ff6d00"],            motion: "cw_swirl" },
-  { tNum: 35, name: "25. MERRY YULE",        palette: ["#ffffff", "#ffd600", "#ff1744", "#00e5ff", "#00e676"], motion: "explosion", isLast: true }
+  { tNum: 3,  name: "20. Brísingamen Ring",  palette: ["#ffc400", "#ff1744", "#2979ff", "#00e676", "#ffee58"], motion: "cw_swirl" },
+  { tNum: 11, name: "21. Sun & Moon Dragons",palette: ["#ffd600", "#ff1744", "#1e6bff", "#ffffff"], motion: "cw_swirl" },
+  { tNum: 25, name: "22. Yule Sun Wheel",    palette: ["#ffd600", "#ff1744"],                       motion: "cw_swirl" },
+  { tNum: 8,  name: "23. Solstice Sun",      palette: ["#fff176", "#ffc400", "#ff6d00"],            motion: "cw_swirl" },
+  { tNum: 35, name: "24. MERRY YULE",        palette: ["#ffffff", "#ffd600", "#ff1744", "#00e5ff", "#00e676"], motion: "explosion", isLast: true }
 ];
 
 const timelineData = {
@@ -358,7 +357,7 @@ const timelineData = {
   }))
 };
 
-let TOTAL_DURATION = 244.3;
+let TOTAL_DURATION = 236.1;
 function recalculateTimelineDuration() {
   let formTotal = 0;
   for (const b of timelineData.formationBlocks) formTotal += b.dur + (b.transDur || 0);
@@ -597,21 +596,6 @@ function evaluateTimeline(t) {
             const ly = (localScratchPoints[j * 3 + 1] - alt) * pulse;
             localScratchPoints[j * 3]     = lx * cosS - ly * sinS;
             localScratchPoints[j * 3 + 1] = alt + (lx * sinS + ly * cosS);
-          }
-        } else if (b.tileNum === 1) { // World Tree: gentle leafy wind rustle + twinkling crown star + glowing triquetra
-          const starPulse = 1.0 + Math.sin(uBlock * Math.PI * 6.0) * 0.12 * env;
-          for (let j = 0; j < formationCount; j++) {
-            const sw = currSwatches ? currSwatches[j] : 0;
-            const px = localScratchPoints[j * 3], py = localScratchPoints[j * 3 + 1];
-            if (sw === 2) {
-              localScratchPoints[j * 3]     = px * starPulse;
-              localScratchPoints[j * 3 + 1] = 22.8 + (py - 22.8) * starPulse;
-            } else if (sw === 1) {
-              localScratchPoints[j * 3]     += Math.sin(tScene * 2.8 + py * 0.4 + px * 0.2) * 0.25 * env;
-              localScratchPoints[j * 3 + 2] += Math.cos(tScene * 2.4 + px * 0.3) * 0.22 * env;
-            } else if (sw === 3) {
-              localScratchPoints[j * 3 + 2] += Math.sin(uBlock * Math.PI * 4.0) * 0.35 * env;
-            }
           }
         } else if (b.tileNum === 2) { // Elder Runes: mystic floating rune wave shimmer
           for (let j = 0; j < formationCount; j++) {
@@ -1444,7 +1428,7 @@ if (sceneSelect) {
   const finaleStart = TOTAL_DURATION - landingConfig.dur;
   const optLand = document.createElement("option");
   optLand.value = String(finaleStart + 10.5);
-  optLand.textContent = `26. ★ Chromatic Nebula Finale & Landing (${Math.round(finaleStart)}s)`;
+  optLand.textContent = `25. ★ Chromatic Fireworks Finale & Landing (${Math.round(finaleStart)}s)`;
   sceneSelect.appendChild(optLand);
 
   sceneSelect.addEventListener("change", () => {
@@ -1510,7 +1494,7 @@ window.__yuleShow = {
 (async () => {
   await buildShowTrajectoryData();
   applyGroundPadWhiteTransition("PRE_SHOW", 0.0);
-  if (hudStatus) hudStatus.textContent = "Ready — 25 Formations Loaded";
+  if (hudStatus) hudStatus.textContent = "Ready — 24 Formations Loaded";
 })();
 
 renderer.xr.addEventListener("sessionstart", () => {

@@ -3,10 +3,10 @@ import * as THREE from "three";
 export const GOLDEN = Math.PI * (3 - Math.sqrt(5));
 export const ASSET_BASE_URL = "https://lkncoder.github.io/yule-drone-show/";
 
-// 25 Formations in a 5-Act Yule Narrative Sequence (24 Refined Tiles + Rustic Celtic "MERRY YULE")
+// 24 Formations in a 5-Act Yule Narrative Sequence (23 Refined Tiles + Rustic Celtic "MERRY YULE")
 export const TILE_ORDER = [
-  // Act I: The Sacred Tree & Winter Cosmos
-  1, 2, 6, 7,
+  // Act I: Runic Invocation & Winter Cosmos
+  2, 6, 7,
   // Act II: Mythic Creatures & Guardians of Winter
   12, 17, 22, 4, 15, 21,
   // Act III: Modraniht & The Warm Hearth
@@ -503,51 +503,10 @@ export function generateProceduralShape(tileNum, out, count, swatchOut, altitude
 }
 
 // Dedicated multi-layer sampler for complex multi-color tiles:
-// Tile 1 (World Tree), Tile 9 (Yule Log), Tile 21 (Flaming Sword),
-// Tile 22 (Freyja's Falcon), Tile 26 (Evergreen Wreath), and Tile 34 (Yule Horn).
+// Tile 9 (Yule Log), Tile 21 (Flaming Sword), Tile 22 (Freyja's Falcon),
+// Tile 26 (Evergreen Wreath), and Tile 34 (Yule Horn).
 function sampleLayeredTileToDrones(imgData, binary, out, count, swatchOut, cx, cy, autoScale, altitude, tileNum, minY, maxY, minX, maxX) {
   let ptr = 0;
-
-  if (tileNum === 1) {
-    // New World Tree: 4 dedicated layers so Trunk/Branches/Celtic Roots, Crown Star, Triquetra, and Leaf Canopy all read crisply!
-    const mStar   = new Uint8Array(512 * 512);
-    const mTriq   = new Uint8Array(512 * 512);
-    const mBark   = new Uint8Array(512 * 512);
-    const mLeaves = new Uint8Array(512 * 512);
-
-    for (let y = 16; y < 496; y++) {
-      for (let x = 16; x < 496; x++) {
-        const idx = y * 512 + x;
-        if (!binary[idx]) continue;
-        const p4 = idx * 4;
-        const r = imgData[p4], g = imgData[p4 + 1], b = imgData[p4 + 2];
-        const hsv = rgbToHsv(r, g, b);
-        const hd = hsv.h;
-
-        if (y < 148 && x >= 194 && x <= 318 && !(hsv.s > 0.22 && hd >= 75 && hd < 168)) {
-          mStar[idx] = 1;
-        } else if (x >= 216 && x <= 296 && y >= 268 && y <= 342 && hsv.s > 0.35 && hd >= 32 && hd < 70 && hsv.v > 0.62) {
-          mTriq[idx] = 1;
-        } else if (hsv.s > 0.22 && hd >= 75 && hd < 168) {
-          mLeaves[idx] = 1;
-        } else {
-          mBark[idx] = 1;
-        }
-      }
-    }
-
-    const qStar   = Math.round(count * 0.12);
-    const qTriq   = Math.round(count * 0.11);
-    const qBark   = Math.round(count * 0.48);
-    const qLeaves = count - qStar - qTriq - qBark;
-
-    ptr = sampleBinaryMaskLayer(mStar,   imgData, qStar,   out, swatchOut, ptr, cx, cy, autoScale, altitude, tileNum, minY, maxY, minX, maxX, { fixedSwatch: 2, edgeRatio: 0.88, minIslandPx: 20 });
-    ptr = sampleBinaryMaskLayer(mTriq,   imgData, qTriq,   out, swatchOut, ptr, cx, cy, autoScale, altitude, tileNum, minY, maxY, minX, maxX, { fixedSwatch: 3, edgeRatio: 0.94, minIslandPx: 14 });
-    ptr = sampleBinaryMaskLayer(mBark,   imgData, qBark,   out, swatchOut, ptr, cx, cy, autoScale, altitude, tileNum, minY, maxY, minX, maxX, { fixedSwatch: 0, edgeRatio: 0.85, minIslandPx: 24 });
-    // Keep canopy airy and uncluttered by filtering tiny leaf fragments and using balanced fill
-    ptr = sampleBinaryMaskLayer(mLeaves, imgData, Math.max(10, count - ptr), out, swatchOut, ptr, cx, cy, autoScale, altitude, tileNum, minY, maxY, minX, maxX, { fixedSwatch: 1, edgeRatio: 0.55, minIslandPx: 65 });
-    return ptr;
-  }
 
   if (tileNum === 9) {
     // Yule Log: 5 dedicated color layers so berries, golden bow, holly, flame, and log all pop crisply
@@ -809,8 +768,8 @@ export function sampleImageToDrones(imgElement, out, count, swatchOut, scale = 0
   const cx = (minX + maxX) / 2;
   const cy = (minY + maxY) / 2;
 
-  // Use dedicated color-layer extractor for World Tree (1), Yule Log (9), Flaming Sword (21), Falcon (22), Wreath (26), and Yule Horn (34)
-  if (tileNum === 1 || tileNum === 9 || tileNum === 21 || tileNum === 22 || tileNum === 26 || tileNum === 34) {
+  // Use dedicated color-layer extractor for Yule Log (9), Flaming Sword (21), Falcon (22), Wreath (26), and Yule Horn (34)
+  if (tileNum === 9 || tileNum === 21 || tileNum === 22 || tileNum === 26 || tileNum === 34) {
     let ptr = sampleLayeredTileToDrones(imgData, binary, out, count, swatchOut, cx, cy, autoScale, altitude, tileNum, minY, maxY, minX, maxX);
     while (ptr < count) {
       const srcIdx = Math.floor(ptr * 0.61803398875 * 997) % Math.max(1, ptr);
@@ -1068,12 +1027,6 @@ export function getSemanticSwatch(px, py, tileNum, minY = 0, maxY = 512, minX = 
   const isWhiteGray = hsv.s <= 0.22;
 
   switch (tileNum) {
-    case 1: { // NEW World Tree: 0=Warm Oak Trunk & Roots, 1=Evergreen Leaves, 2=Radiant Golden Crown Star, 3=Golden Celtic Triquetra
-      if (iy1 < 150 && ix0 > 185 && ix1 < 330) return 2;
-      if (px > 215 && px < 298 && py > 268 && py < 342 && (isYellow || hsv.v > 0.72)) return 3;
-      if (isGreen) return 1;
-      return 0;
-    }
     case 2: { // Elder Runes: 0=Solstice Gold Upper Row, 1=Ice Cyan Lower Row, 2=White Starlight Accents
       if (py < 248) return (Math.abs(px - 256) < 42) ? 2 : 0;
       return 1;
