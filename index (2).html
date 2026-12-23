@@ -1,0 +1,1636 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Yule XR Drone Show Designer (v3 • 25 Formations)</title>
+<link rel="icon" href="data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 32 32'%3E%3Crect width='32' height='32' rx='6' fill='%23020510'/%3E%3Cpath d='M16 2 L19 13 L30 16 L19 19 L16 30 L13 19 L2 16 L13 13 Z' fill='%23ffd600'/%3E%3C/svg%3E">
+<style>
+:root { color-scheme: dark; }
+* { box-sizing: border-box; }
+body {
+  margin: 0;
+  overflow: hidden;
+  background: #020510;
+  color: #e8f4ff;
+  font: 13px/1.4 system-ui, -apple-system, sans-serif;
+  user-select: none;
+}
+canvas { display: block; }
+#panel, #vr-tip { display: none !important; }
+body.xr-active #hud { display: none !important; }
+#hud {
+  position: fixed;
+  top: 12px;
+  left: 12px;
+  z-index: 20;
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 7px;
+  padding: 8px 12px;
+  background: rgba(6, 12, 28, 0.88);
+  border: 1px solid rgba(100, 210, 255, 0.35);
+  border-radius: 10px;
+  backdrop-filter: blur(8px);
+  max-width: calc(100vw - 24px);
+}
+.hud-badge {
+  background: rgba(255, 214, 0, 0.15);
+  color: #ffe066;
+  border: 1px solid rgba(255, 214, 0, 0.48);
+  border-radius: 6px;
+  padding: 4px 8px;
+  font-weight: 700;
+  font-size: 12px;
+  letter-spacing: 0.02em;
+}
+#hud button, #hud select {
+  background: #12203a;
+  color: #eef6ff;
+  border: 1px solid rgba(120, 200, 255, 0.35);
+  border-radius: 6px;
+  padding: 5px 9px;
+  font: inherit;
+  cursor: pointer;
+}
+#hud button:hover, #hud select:hover {
+  background: #1d335a;
+}
+#hud button.quick-jump {
+  background: #142847;
+  border-color: rgba(0, 229, 255, 0.42);
+  color: #b8f5ff;
+  font-size: 12px;
+  padding: 4px 8px;
+}
+#hud button.quick-jump:hover {
+  background: #1f4172;
+}
+#hud button.quick-jump.gold {
+  border-color: rgba(255, 214, 0, 0.55);
+  color: #ffe57f;
+}
+#hud button.primary {
+  background: #0077b6;
+  border-color: #00d8ff;
+  font-weight: 600;
+}
+#hud button.primary:hover {
+  background: #0096c7;
+}
+#hud input[type="range"] {
+  width: 165px;
+  accent-color: #00d8ff;
+  cursor: pointer;
+}
+#hud-status {
+  color: #7ce0ff;
+  font-variant-numeric: tabular-nums;
+  min-width: 195px;
+}
+</style>
+<script type="importmap">
+{
+  "imports": {
+    "three": "https://cdn.jsdelivr.net/npm/three@0.170.0/build/three.module.js",
+    "three/addons/": "https://cdn.jsdelivr.net/npm/three@0.170.0/examples/jsm/"
+  }
+}
+</script>
+</head>
+<body>
+<div id="panel"></div>
+<div id="hud">
+  <span class="hud-badge" title="Yule Drone Show v3 • 25 Refined Formations + Unified CW Wheels + Multi-Movement Chromatic Finale">Yule v3 • 25 Formations</span>
+  <button id="btn-play">Pause</button>
+  <select id="scene-select" title="Jump to any of the 25 Yule Formations"></select>
+  <input id="time-scrub" type="range" min="0" max="245" step="0.1" value="0">
+  <span id="hud-status">Loading 25 Yule formations...</span>
+  <button class="quick-jump" data-scene-idx="0" title="Refined World Tree (Tile 1)">1. Tree</button>
+  <button class="quick-jump" data-scene-idx="5" title="Twin Ravens — Synced Sway (Tile 17)">6. Ravens</button>
+  <button class="quick-jump" data-scene-idx="6" title="Refined Freyja's Falcon (Tile 22)">7. Falcon</button>
+  <button class="quick-jump" data-scene-idx="7" title="Sleipnir — Smooth Elastic Gallop (Tile 4)">8. Sleipnir</button>
+  <button class="quick-jump" data-scene-idx="9" title="Flaming Sword (Tile 21)">10. Sword</button>
+  <button class="quick-jump" data-scene-idx="12" title="Yule Log (Tile 9)">13. Yule Log</button>
+  <button class="quick-jump" data-scene-idx="13" title="Refined Yule Horn (Tile 34)">14. Horn</button>
+  <button class="quick-jump" data-scene-idx="20" title="CW Circular Finale Sequence (Tiles 3→11→25→8)">21. CW Wheels ↻</button>
+  <button class="quick-jump gold" data-scene-idx="24" title="Rustic Celtic MERRY YULE">25. MERRY YULE</button>
+  <button class="quick-jump gold" data-jump-finale="1" title="Multi-Movement Chromatic Fireworks Finale">★ Finale</button>
+  <button id="btn-export" class="primary">Export GLB</button>
+</div>
+
+<script type="module">
+import * as THREE from "three";
+import { OrbitControls } from "three/addons/controls/OrbitControls.js";
+import { VRButton } from "three/addons/webxr/VRButton.js";
+import { GLTFExporter } from "three/addons/exporters/GLTFExporter.js";
+import * as ShapesModule from "./shapes.js?v=yule_25_formations_v3";
+
+const GOLDEN = ShapesModule.GOLDEN || (Math.PI * (3 - Math.sqrt(5)));
+
+async function generateTileFormation(tileNum, out, count, swatchOut) {
+  const filename = tileNum === 35 ? "merry-yule" : `yule-tile${tileNum}.png`;
+  const img = await ShapesModule.loadTileImage(filename);
+  if (img) {
+    ShapesModule.sampleImageToDrones(img, out, count, swatchOut, 0.048, 16, tileNum);
+  } else if (ShapesModule.generateProceduralShape) {
+    ShapesModule.generateProceduralShape(tileNum, out, count, swatchOut, 16);
+  }
+}
+
+const MAX_DRONES = 2000;
+let activeDroneCount = 800;
+const BASE_DRONE_SIZE = 0.48;
+
+let takeoffConfig = { dur: 10.0, style: "aurora_ascent" };
+let landingConfig = { dur: 28.0, style: "chromatic_nebula_finale" };
+
+// Winter snowfall precipitation drones (drift downward lit, physically rise back up invisibly)
+let precipConfig = {
+  enabled: true,
+  type: "snow",
+  count: 60,
+  speed: 2.0,
+  angle: 14.0,
+  color: "#ffffff",
+  palette: ["#ffffff", "#b3ecff", "#7ce0ff"]
+};
+
+const scene = new THREE.Scene();
+scene.background = null;
+
+const camera = new THREE.PerspectiveCamera(55, innerWidth / innerHeight, 0.1, 500);
+camera.position.set(0, 16, 52);
+
+const renderer = new THREE.WebGLRenderer({ antialias: true, alpha: true });
+renderer.setPixelRatio(Math.min(devicePixelRatio, 2));
+renderer.setSize(innerWidth, innerHeight);
+renderer.outputColorSpace = THREE.SRGBColorSpace;
+renderer.xr.enabled = true;
+renderer.xr.setFoveation(0.0);
+
+document.body.appendChild(renderer.domElement);
+document.body.appendChild(VRButton.createButton(renderer));
+
+const xrRig = new THREE.Group();
+scene.add(xrRig);
+xrRig.add(camera);
+
+const orbit = new OrbitControls(camera, renderer.domElement);
+orbit.target.set(0, 15, 0);
+orbit.update();
+
+const stageGroup = new THREE.Group();
+scene.add(stageGroup);
+
+scene.add(new THREE.HemisphereLight(0x88ccff, 0x07101f, 1.2));
+const gridHelper = new THREE.GridHelper(90, 45, 0x1d3a5c, 0x0b1626);
+stageGroup.add(gridHelper);
+
+const launchPadGeom = new THREE.CircleGeometry(18, 32);
+const launchPadMat = new THREE.MeshBasicMaterial({ color: 0x081324, side: THREE.DoubleSide });
+const launchPadMesh = new THREE.Mesh(launchPadGeom, launchPadMat);
+launchPadMesh.rotation.x = -Math.PI / 2;
+launchPadMesh.position.y = 0.05;
+stageGroup.add(launchPadMesh);
+
+const glowCanvas = document.createElement("canvas");
+glowCanvas.width = 64; glowCanvas.height = 64;
+const glowCtx = glowCanvas.getContext("2d");
+const grad = glowCtx.createRadialGradient(32, 32, 1, 32, 32, 32);
+grad.addColorStop(0, "rgba(255,255,255,1)");
+grad.addColorStop(0.28, "rgba(255,255,255,0.88)");
+grad.addColorStop(0.62, "rgba(255,255,255,0.22)");
+grad.addColorStop(1, "rgba(255,255,255,0)");
+glowCtx.fillStyle = grad;
+glowCtx.fillRect(0, 0, 64, 64);
+const glowTexture = new THREE.CanvasTexture(glowCanvas);
+glowTexture.colorSpace = THREE.SRGBColorSpace;
+
+const currentPositions = new Float32Array(MAX_DRONES * 3);
+const targetPositions = new Float32Array(MAX_DRONES * 3);
+const velocities = new Float32Array(MAX_DRONES * 3);
+const currentColors = new Float32Array(MAX_DRONES * 3);
+const targetColors = new Float32Array(MAX_DRONES * 3);
+const droneSwatchIndices = new Uint8Array(MAX_DRONES);
+const isDroneVisible = new Uint8Array(MAX_DRONES);
+isDroneVisible.fill(1);
+
+const groundPositions = new Float32Array(MAX_DRONES * 3);
+function updateGroundPositions(n) {
+  for (let i = 0; i < n; i++) {
+    const r = Math.sqrt((i + 0.5) / n) * 15.5;
+    const theta = i * GOLDEN;
+    groundPositions[i * 3]     = Math.cos(theta) * r;
+    groundPositions[i * 3 + 1] = 0.12;
+    groundPositions[i * 3 + 2] = Math.sin(theta) * r;
+  }
+}
+updateGroundPositions(activeDroneCount);
+
+const precipPositions = new Float32Array(MAX_DRONES * 3);
+const precipDriftSeeds = new Float32Array(MAX_DRONES);
+function initPrecipPositions() {
+  const formationCount = Math.max(50, activeDroneCount - precipConfig.count);
+  for (let i = 0; i < MAX_DRONES; i++) {
+    const r = 5.0 + Math.sqrt(((i * 73) % 100) / 100.0) * 18.0;
+    const angle = i * GOLDEN * 3.0;
+    precipPositions[i * 3]     = Math.cos(angle) * r;
+    precipPositions[i * 3 + 1] = 1.5 + ((i * 37) % 100) / 100.0 * 28.5;
+    precipPositions[i * 3 + 2] = Math.sin(angle) * r;
+    if (i >= formationCount && i < activeDroneCount) {
+      precipDriftSeeds[i] = ((i - formationCount) + 0.5) / precipConfig.count;
+    } else {
+      precipDriftSeeds[i] = (i % 60) / 60.0;
+    }
+  }
+}
+initPrecipPositions();
+
+currentColors.fill(1.0);
+targetColors.fill(1.0);
+for (let i = 0; i < MAX_DRONES; i++) {
+  currentPositions[i * 3]     = groundPositions[i * 3];
+  currentPositions[i * 3 + 1] = groundPositions[i * 3 + 1];
+  currentPositions[i * 3 + 2] = groundPositions[i * 3 + 2];
+  targetPositions[i * 3]      = currentPositions[i * 3];
+  targetPositions[i * 3 + 1]  = currentPositions[i * 3 + 1];
+  targetPositions[i * 3 + 2]  = currentPositions[i * 3 + 2];
+}
+
+const droneGeometry = new THREE.BufferGeometry();
+droneGeometry.setAttribute("position", new THREE.BufferAttribute(currentPositions, 3));
+droneGeometry.setAttribute("color", new THREE.BufferAttribute(currentColors, 3));
+droneGeometry.setDrawRange(0, activeDroneCount);
+
+const dronePoints = new THREE.Points(
+  droneGeometry,
+  new THREE.PointsMaterial({
+    size: BASE_DRONE_SIZE,
+    map: glowTexture,
+    vertexColors: true,
+    transparent: true,
+    alphaTest: 0.01,
+    blending: THREE.AdditiveBlending,
+    depthWrite: false
+  })
+);
+stageGroup.add(dronePoints);
+
+function assignMinimalPaths(currentPos, rawTargets, rawSwatches, count) {
+  const assigned = new Float32Array(count * 3);
+  const assignedSwatches = new Uint8Array(count);
+  const unassigned = new Set();
+  for (let i = 0; i < count; i++) unassigned.add(i);
+
+  for (let i = 0; i < count; i++) {
+    const cx = currentPos[i * 3], cy = currentPos[i * 3 + 1], cz = currentPos[i * 3 + 2];
+    let closest = -1, minD = Infinity;
+    for (const tIdx of unassigned) {
+      const tx = rawTargets[tIdx * 3], ty = rawTargets[tIdx * 3 + 1], tz = rawTargets[tIdx * 3 + 2];
+      const d = (cx - tx) ** 2 + (cy - ty) ** 2 + (cz - tz) ** 2;
+      if (d < minD) { minD = d; closest = tIdx; }
+    }
+    unassigned.delete(closest);
+    assigned[i * 3]     = rawTargets[closest * 3];
+    assigned[i * 3 + 1] = rawTargets[closest * 3 + 1];
+    assigned[i * 3 + 2] = rawTargets[closest * 3 + 2];
+    if (rawSwatches) assignedSwatches[i] = rawSwatches[closest];
+  }
+  return { positions: assigned, swatches: assignedSwatches };
+}
+
+// 25 Curated Yule Formations in a cohesive 5-Act narrative arc (Solar symbols lead right into Rustic Celtic MERRY YULE)
+const SPIN_TILES = new Set([6, 3, 11, 25, 8]);
+
+const SHOW_SCENES = [
+  // Act I: The Sacred Tree & Winter Cosmos
+  { tNum: 1,  name: "1. World Tree",         palette: ["#d8883c", "#00e640", "#ffe033", "#ffd600"], motion: "aurora_ribbon" },
+  { tNum: 2,  name: "2. Elder Runes",        palette: ["#ffd600", "#00e5ff", "#ffffff"],            motion: "starlight_burst" },
+  { tNum: 6,  name: "3. Vegvísir Compass",   palette: ["#ffc400", "#00e5ff"],                       motion: "cw_swirl" },
+  { tNum: 7,  name: "4. Seiðr Moon Staff",   palette: ["#ffffff", "#c67c38", "#00b0ff"],            motion: "lunar_arc" },
+
+  // Act II: Mythic Creatures & Guardians of Winter
+  { tNum: 12, name: "5. Winter Wolf",        palette: ["#4fc3f7", "#ffffff", "#fff59d", "#b3ecff"], motion: "blizzard_swirl" },
+  { tNum: 17, name: "6. Huginn & Muninn",    palette: ["#1e6bff", "#00d8ff", "#ffc400", "#b86828"], motion: "winged_sweep" },
+  { tNum: 22, name: "7. Freyja's Falcon",    palette: ["#3388ff", "#00e5ff", "#ff2244", "#ffd600", "#ffffff"], motion: "lunar_arc" },
+  { tNum: 4,  name: "8. Sleipnir",           palette: ["#ffffff", "#1e9bff"],                       motion: "cascade_wave" },
+  { tNum: 15, name: "9. Gjallarhorn",        palette: ["#ffab00", "#00e5ff", "#ffffff"],            motion: "celtic_swirl" },
+  { tNum: 21, name: "10. Flaming Sword",     palette: ["#ffffff", "#ff1744", "#ff5500", "#ffab00", "#ffd600"], motion: "fire_spiral" },
+
+  // Act III: Modraniht & The Warm Hearth
+  { tNum: 27, name: "11. Solstice Lantern",  palette: ["#ffab00", "#ff3d00", "#ffee58"],            motion: "fire_spiral" },
+  { tNum: 30, name: "12. Mother's Night",    palette: ["#ff1744", "#ffb74d", "#fff8e1"],            motion: "aurora_ribbon" },
+  { tNum: 9,  name: "13. Yule Log",          palette: ["#c67c38", "#00e640", "#ff1744", "#fff176", "#ffd600"], motion: "fire_spiral" },
+  { tNum: 34, name: "14. Yule Horn",         palette: ["#ffd600", "#ff1744", "#00e640"],            motion: "blizzard_swirl" },
+  { tNum: 13, name: "15. Yule Goat",         palette: ["#ffc400", "#ffffff", "#ff8f00"],            motion: "celtic_swirl" },
+  { tNum: 24, name: "16. Yule Stocking",     palette: ["#ff1744", "#ffffff", "#ffc400", "#00e640"], motion: "cascade_wave" },
+
+  // Act IV: Evergreen Traditions & Festive Joys
+  { tNum: 28, name: "17. Yule Tree",         palette: ["#00e640", "#ffe54c"],                       motion: "solstice_helix" },
+  { tNum: 26, name: "18. Evergreen Wreath",  palette: ["#00e640", "#ff1744", "#ffe033"],            motion: "cw_swirl" },
+  { tNum: 5,  name: "19. Yule Star",         palette: ["#ffc400", "#fff59d", "#ff1744", "#00e640"], motion: "starlight_burst" },
+  { tNum: 23, name: "20. Yule Bell",         palette: ["#ffd600", "#ff1744", "#00e640"],            motion: "cw_swirl" },
+
+  // Act V: Sacred Wheels, Returning Sun & Yule Blessing (Unified Clockwise Rotation & Fluid CW Swirl Transitions)
+  { tNum: 3,  name: "21. Brísingamen Ring",  palette: ["#ffc400", "#ff1744", "#2979ff", "#00e676", "#ffee58"], motion: "cw_swirl" },
+  { tNum: 11, name: "22. Sun & Moon Dragons",palette: ["#ffd600", "#ff1744", "#1e6bff", "#ffffff"], motion: "cw_swirl" },
+  { tNum: 25, name: "23. Yule Sun Wheel",    palette: ["#ffd600", "#ff1744"],                       motion: "cw_swirl" },
+  { tNum: 8,  name: "24. Solstice Sun",      palette: ["#fff176", "#ffc400", "#ff6d00"],            motion: "cw_swirl" },
+  { tNum: 35, name: "25. MERRY YULE",        palette: ["#ffffff", "#ffd600", "#ff1744", "#00e5ff", "#00e676"], motion: "explosion", isLast: true }
+];
+
+const timelineData = {
+  formationBlocks: SHOW_SCENES.map((sc, idx) => ({
+    id: `s_${idx}`,
+    name: sc.name,
+    shapeId: sc.tNum === 35 ? "yuleMerryYule" : `yuleTile${sc.tNum}`,
+    tileNum: sc.tNum,
+    dur: sc.isLast ? 9.5 : 4.8,
+    transDur: sc.isLast ? 0.0 : 3.4,
+    transMotion: sc.motion,
+    altitude: 16.0,
+    scale: 1.0,
+    rotStartY: 0,
+    rotEndY: 0,
+    palette: sc.palette
+  }))
+};
+
+let TOTAL_DURATION = 244.3;
+function recalculateTimelineDuration() {
+  let formTotal = 0;
+  for (const b of timelineData.formationBlocks) formTotal += b.dur + (b.transDur || 0);
+  TOTAL_DURATION = takeoffConfig.dur + formTotal + landingConfig.dur;
+}
+recalculateTimelineDuration();
+
+let formationTrajectories = [];
+let formationSwatchStore = [];
+let buildPromise = null;
+
+async function buildShowTrajectoryData() {
+  if (buildPromise) return buildPromise;
+  buildPromise = (async () => {
+    const formationCount = precipConfig.enabled ? Math.max(50, activeDroneCount - precipConfig.count) : activeDroneCount;
+    const traj = [];
+    const swat = [];
+
+    let prevSlots = groundPositions;
+
+    for (let i = 0; i < timelineData.formationBlocks.length; i++) {
+      const b = timelineData.formationBlocks[i];
+      const raw = new Float32Array(formationCount * 3);
+      const swatches = new Uint8Array(formationCount);
+
+      await generateTileFormation(b.tileNum, raw, formationCount, swatches);
+
+      const result = assignMinimalPaths(prevSlots, raw, swatches, formationCount);
+      traj.push(result.positions);
+      swat.push(result.swatches);
+      prevSlots = result.positions;
+    }
+
+    formationTrajectories = traj;
+    formationSwatchStore = swat;
+  })();
+  return buildPromise;
+}
+
+let playheadTime = 0.0;
+const PRE_SHOW_DELAY = 4.0;
+const POST_SHOW_DELAY = 6.0;
+let showState = "PRE_SHOW";
+let pauseCountdown = PRE_SHOW_DELAY;
+let isPaused = false;
+
+const tempColor = new THREE.Color();
+const prevBlockColor = new THREE.Color();
+const nextBlockColor = new THREE.Color();
+const snowColors = precipConfig.palette.map(hex => new THREE.Color(hex));
+
+function applyDirectColor(block) {
+  const pal = block.palette || ["#ffffff"];
+  const nColors = pal.length;
+  const formationCount = precipConfig.enabled ? Math.max(50, activeDroneCount - precipConfig.count) : activeDroneCount;
+
+  for (let i = 0; i < formationCount; i++) {
+    const swatchIdx = droneSwatchIndices[i] % nColors;
+    tempColor.set(pal[swatchIdx]);
+    targetColors[i * 3]     = tempColor.r;
+    targetColors[i * 3 + 1] = tempColor.g;
+    targetColors[i * 3 + 2] = tempColor.b;
+    isDroneVisible[i] = 1;
+  }
+}
+
+const rotEuler = new THREE.Euler(0, 0, 0, "YXZ");
+const rotMatrix = new THREE.Matrix4();
+const centerPt = new THREE.Vector3(0, 16, 0);
+
+function transformToSky(x, y, z, altitude, scale, angleY, outVec) {
+  rotEuler.set(0, angleY, 0);
+  rotMatrix.makeRotationFromEuler(rotEuler);
+  centerPt.set(0, altitude, 0);
+
+  outVec.set(x * scale, (y - 16) * scale + altitude, z * scale);
+  outVec.sub(centerPt);
+  outVec.applyMatrix4(rotMatrix);
+  outVec.add(centerPt);
+  outVec.y = Math.max(0.12, outVec.y);
+}
+
+const skyPosA = new THREE.Vector3();
+const skyPosB = new THREE.Vector3();
+const localScratchPoints = new Float32Array(MAX_DRONES * 3);
+
+// Continuous physical 2-phase snowfall cycle:
+// Phase 1 (0 <= cyclePhase < SNOW_FALL_FRAC): drifts gently downward from 30m to 1.5m (visible in 0.06 <= uFall <= 0.92).
+// Phase 2 (SNOW_FALL_FRAC <= cyclePhase < 1.0): physically flies back up from 1.5m to 30m (100% invisible).
+const SNOW_FALL_DUR = 10.5;
+const SNOW_RISE_DUR = 4.0;
+const SNOW_CYCLE_DUR = SNOW_FALL_DUR + SNOW_RISE_DUR;
+const SNOW_FALL_FRAC = SNOW_FALL_DUR / SNOW_CYCLE_DUR;
+
+function evaluateSnowDrone(i, tInShow, outPos, outColor, outVis) {
+  const x0 = precipPositions[i * 3];
+  const z0 = precipPositions[i * 3 + 2];
+  const seed = precipDriftSeeds[i];
+  const cyclePhase = ((tInShow / SNOW_CYCLE_DUR) + seed) % 1.0;
+
+  if (cyclePhase < SNOW_FALL_FRAC) {
+    const uFall = cyclePhase / SNOW_FALL_FRAC;
+    const swayPhase = uFall * Math.PI * 2.6 + seed * Math.PI * 2.0;
+    outPos[i * 3]     = x0 + Math.sin(swayPhase) * 1.8;
+    outPos[i * 3 + 1] = 30.0 - uFall * 28.5;
+    outPos[i * 3 + 2] = z0 + Math.cos(swayPhase * 0.8) * 1.6;
+
+    if (uFall >= 0.06 && uFall <= 0.92) {
+      const c = snowColors[i % snowColors.length];
+      outColor[i * 3]     = c.r;
+      outColor[i * 3 + 1] = c.g;
+      outColor[i * 3 + 2] = c.b;
+      outVis[i] = 1;
+    } else {
+      outColor[i * 3]     = 0.0;
+      outColor[i * 3 + 1] = 0.0;
+      outColor[i * 3 + 2] = 0.0;
+      outVis[i] = 0;
+    }
+  } else {
+    const uRise = (cyclePhase - SNOW_FALL_FRAC) / (1.0 - SNOW_FALL_FRAC);
+    const easeRise = uRise * uRise * (3.0 - 2.0 * uRise);
+    const endSway = Math.PI * 2.6 + seed * Math.PI * 2.0;
+    const startSway = seed * Math.PI * 2.0;
+    const sx = THREE.MathUtils.lerp(Math.sin(endSway), Math.sin(startSway), easeRise) * 1.8;
+    const sz = THREE.MathUtils.lerp(Math.cos(endSway * 0.8), Math.cos(startSway * 0.8), easeRise) * 1.6;
+
+    outPos[i * 3]     = x0 + sx;
+    outPos[i * 3 + 1] = 1.5 + easeRise * 28.5;
+    outPos[i * 3 + 2] = z0 + sz;
+
+    outColor[i * 3]     = 0.0;
+    outColor[i * 3 + 1] = 0.0;
+    outColor[i * 3 + 2] = 0.0;
+    outVis[i] = 0;
+  }
+}
+
+function smoothstep01(x) {
+  const c = THREE.MathUtils.clamp(x, 0.0, 1.0);
+  return c * c * (3.0 - 2.0 * c);
+}
+
+let activePhaseLabel = "Takeoff";
+
+function evaluateTimeline(t) {
+  const formationCount = precipConfig.enabled ? Math.max(50, activeDroneCount - precipConfig.count) : activeDroneCount;
+  const showBodyEnd = TOTAL_DURATION - landingConfig.dur;
+  if (formationTrajectories.length === 0) return;
+
+  // 1. Seamless Solstice Spiral Takeoff (strictly anchored to groundPositions at u=0 and Formation 1 at u=1)
+  if (t <= takeoffConfig.dur) {
+    activePhaseLabel = "Takeoff (Solstice Ascent)";
+    const u = Math.max(0, t / takeoffConfig.dur);
+    const ease = smoothstep01(u);
+    const spiralEnv = Math.sin(Math.PI * ease);
+    const firstTargets = formationTrajectories[0];
+    const firstSwatches = formationSwatchStore[0];
+    const b0 = timelineData.formationBlocks[0];
+    const alt = b0.altitude || 16.0;
+    const scl = b0.scale || 1.0;
+    const v0y = THREE.MathUtils.degToRad(b0.rotStartY || 0);
+    const pal0 = b0.palette || ["#ffc400"];
+
+    for (let i = 0; i < formationCount; i++) {
+      const gx = groundPositions[i * 3], gy = groundPositions[i * 3 + 1], gz = groundPositions[i * 3 + 2];
+      transformToSky(firstTargets[i * 3], firstTargets[i * 3 + 1], firstTargets[i * 3 + 2], alt, scl, v0y, skyPosA);
+
+      const twist = spiralEnv * (Math.PI * 1.15);
+      const baseX = gx + (skyPosA.x - gx) * ease;
+      const baseY = gy + (skyPosA.y - gy) * ease;
+      const baseZ = gz + (skyPosA.z - gz) * ease;
+      const cT = Math.cos(twist), sT = Math.sin(twist);
+
+      targetPositions[i * 3]     = baseX * cT - baseZ * sT;
+      targetPositions[i * 3 + 1] = Math.max(0.12, baseY + spiralEnv * 2.2 * Math.sin((i / formationCount) * Math.PI));
+      targetPositions[i * 3 + 2] = baseX * sT + baseZ * cT;
+
+      const sw = firstSwatches ? firstSwatches[i] : 0;
+      droneSwatchIndices[i] = sw;
+      tempColor.set(pal0[sw % pal0.length]);
+      targetColors[i * 3]     = tempColor.r * (0.28 + 0.72 * ease);
+      targetColors[i * 3 + 1] = tempColor.g * (0.28 + 0.72 * ease);
+      targetColors[i * 3 + 2] = tempColor.b * (0.28 + 0.72 * ease);
+      isDroneVisible[i] = 1;
+    }
+
+    if (precipConfig.enabled) {
+      for (let i = formationCount; i < activeDroneCount; i++) {
+        const gx = groundPositions[i * 3], gy = groundPositions[i * 3 + 1], gz = groundPositions[i * 3 + 2];
+        evaluateSnowDrone(i, 0.0, targetPositions, targetColors, isDroneVisible);
+        const tx = targetPositions[i * 3], ty = targetPositions[i * 3 + 1], tz = targetPositions[i * 3 + 2];
+
+        targetPositions[i * 3]     = gx + (tx - gx) * ease;
+        targetPositions[i * 3 + 1] = gy + (ty - gy) * ease;
+        targetPositions[i * 3 + 2] = gz + (tz - gz) * ease;
+        targetColors[i * 3]     = 0.0;
+        targetColors[i * 3 + 1] = 0.0;
+        targetColors[i * 3 + 2] = 0.0;
+        isDroneVisible[i] = 0;
+      }
+    }
+  }
+  // 2. Main Formation Blocks & Choreographed Transitions (All 25 Curated Yule Formations)
+  else if (t > takeoffConfig.dur && t < showBodyEnd) {
+    const showT = t - takeoffConfig.dur;
+    let curT = 0;
+
+    for (let i = 0; i < timelineData.formationBlocks.length; i++) {
+      const b = timelineData.formationBlocks[i];
+      const formStart = curT, formEnd = curT + b.dur, transEnd = formEnd + (b.transDur || 0);
+      const currTargets = formationTrajectories[i];
+      const currSwatches = formationSwatchStore[i];
+
+      const alt = b.altitude || 16.0;
+      const scl = b.scale || 1.0;
+      const v0y = THREE.MathUtils.degToRad(b.rotStartY || 0);
+      const v1y = THREE.MathUtils.degToRad(b.rotEndY || 0);
+
+      if (showT >= formStart && showT < formEnd) {
+        activePhaseLabel = b.name;
+        const uBlock = (showT - formStart) / b.dur;
+        const curRotY = v0y + (v1y - v0y) * uBlock;
+        const tScene = showT - formStart;
+        const env = Math.sin(Math.PI * uBlock);
+
+        localScratchPoints.set(currTargets.subarray(0, formationCount * 3));
+
+        if (SPIN_TILES.has(b.tileNum)) {
+          // Unified CLOCKWISE 360-degree rotation for ALL circular emblems (negative angle in XY plane = clockwise from +Z camera!)
+          const spinA = -uBlock * Math.PI * 2.0;
+          const cosS = Math.cos(spinA), sinS = Math.sin(spinA);
+          const pulse = (b.tileNum === 8) ? (1.0 + Math.sin(uBlock * Math.PI * 4.0) * 0.055 * env) : 1.0;
+          for (let j = 0; j < formationCount; j++) {
+            const lx = localScratchPoints[j * 3] * pulse;
+            const ly = (localScratchPoints[j * 3 + 1] - alt) * pulse;
+            localScratchPoints[j * 3]     = lx * cosS - ly * sinS;
+            localScratchPoints[j * 3 + 1] = alt + (lx * sinS + ly * cosS);
+          }
+        } else if (b.tileNum === 1) { // World Tree: gentle leafy wind rustle + twinkling crown star + glowing triquetra
+          const starPulse = 1.0 + Math.sin(uBlock * Math.PI * 6.0) * 0.12 * env;
+          for (let j = 0; j < formationCount; j++) {
+            const sw = currSwatches ? currSwatches[j] : 0;
+            const px = localScratchPoints[j * 3], py = localScratchPoints[j * 3 + 1];
+            if (sw === 2) {
+              localScratchPoints[j * 3]     = px * starPulse;
+              localScratchPoints[j * 3 + 1] = 22.8 + (py - 22.8) * starPulse;
+            } else if (sw === 1) {
+              localScratchPoints[j * 3]     += Math.sin(tScene * 2.8 + py * 0.4 + px * 0.2) * 0.25 * env;
+              localScratchPoints[j * 3 + 2] += Math.cos(tScene * 2.4 + px * 0.3) * 0.22 * env;
+            } else if (sw === 3) {
+              localScratchPoints[j * 3 + 2] += Math.sin(uBlock * Math.PI * 4.0) * 0.35 * env;
+            }
+          }
+        } else if (b.tileNum === 2) { // Elder Runes: mystic floating rune wave shimmer
+          for (let j = 0; j < formationCount; j++) {
+            const px = localScratchPoints[j * 3];
+            localScratchPoints[j * 3 + 1] += Math.sin(tScene * 2.6 + px * 0.35) * 0.45 * env;
+            localScratchPoints[j * 3 + 2] += Math.cos(tScene * 2.2 + px * 0.3) * 0.4 * env;
+          }
+        } else if (b.tileNum === 7) { // Seidr Moon Staff: flowing blue ribbon waves while crescent gleams
+          for (let j = 0; j < formationCount; j++) {
+            const sw = currSwatches ? currSwatches[j] : 0;
+            const py = localScratchPoints[j * 3 + 1];
+            if (sw === 2) {
+              localScratchPoints[j * 3]     += Math.sin(tScene * 5.0 + py * 0.9) * 0.55 * env;
+              localScratchPoints[j * 3 + 2] += Math.cos(tScene * 4.2 + py * 0.8) * 0.45 * env;
+            }
+          }
+        } else if (b.tileNum === 12) { // Winter Wolf & North Star: wolf howls upward, North Star twinkles, snow stays grounded
+          const howlTilt = Math.sin(uBlock * Math.PI * 2.0) * 0.08 * env;
+          const starPulse = 1.0 + Math.sin(uBlock * Math.PI * 6.0) * 0.14 * env;
+          const ca = Math.cos(howlTilt), sa = Math.sin(howlTilt);
+          for (let j = 0; j < formationCount; j++) {
+            const sw = currSwatches ? currSwatches[j] : 0;
+            const px = localScratchPoints[j * 3], py = localScratchPoints[j * 3 + 1];
+            if (sw === 2) {
+              localScratchPoints[j * 3]     = 4.8 + (px - 4.8) * starPulse;
+              localScratchPoints[j * 3 + 1] = 21.8 + (py - 21.8) * starPulse;
+            } else if (sw !== 3 && py > 11.5) {
+              const lx = px, ly = py - 11.5;
+              localScratchPoints[j * 3]     = lx * ca - ly * sa;
+              localScratchPoints[j * 3 + 1] = 11.5 + (lx * sa + ly * ca);
+            }
+          }
+        } else if (b.tileNum === 17) { // Huginn & Muninn: BOTH ravens lean left & right IN SYNC (zero beak collision!) while entire brown branch stays steady
+          const swayAngle = Math.sin(uBlock * Math.PI * 2.0) * 0.055 * env;
+          const ca = Math.cos(swayAngle), sa = Math.sin(swayAngle);
+          for (let j = 0; j < formationCount; j++) {
+            const sw = currSwatches ? currSwatches[j] : 0;
+            const px = localScratchPoints[j * 3], py = localScratchPoints[j * 3 + 1];
+            if (sw !== 3 && py > 11.5) {
+              const pivotX = px >= 0 ? 3.2 : -3.2;
+              const lx = px - pivotX, ly = py - 11.5;
+              localScratchPoints[j * 3]     = pivotX + lx * ca - ly * sa;
+              localScratchPoints[j * 3 + 1] = 11.5 + (lx * sa + ly * ca);
+            }
+          }
+        } else if (b.tileNum === 22) { // Freyja's Falcon: majestic 3D symmetric wing flapping while head & rune medallion stay crisp & steady
+          const flapY = Math.sin(uBlock * Math.PI * 6.0) * env;
+          const flapZ = Math.cos(uBlock * Math.PI * 6.0) * env;
+          for (let j = 0; j < formationCount; j++) {
+            const px = localScratchPoints[j * 3];
+            const wingSpan = Math.max(0.0, (Math.abs(px) - 2.3) / 6.8);
+            if (wingSpan > 0) {
+              localScratchPoints[j * 3 + 1] += flapY * wingSpan * 1.65;
+              localScratchPoints[j * 3 + 2] += flapZ * wingSpan * 1.35;
+            } else {
+              localScratchPoints[j * 3 + 1] -= flapY * 0.16;
+            }
+          }
+        } else if (b.tileNum === 4) { // Sleipnir: Smooth, continuous ELASTIC gallop (C-infinity across x=0 so interwoven legs NEVER split apart!)
+          const stride = uBlock * Math.PI * 6.0; // 3 fluid galloping bounds
+          const boundY = Math.sin(stride) * 1.15 * env;
+          const surgeX = Math.cos(stride) * 0.95 * env;
+          const pitch  = Math.cos(stride) * 0.12 * env;
+          const ca = Math.cos(pitch), sa = Math.sin(pitch);
+
+          for (let j = 0; j < formationCount; j++) {
+            const sw = currSwatches ? currSwatches[j] : 0;
+            const ox = localScratchPoints[j * 3];
+            const oy = localScratchPoints[j * 3 + 1] - alt;
+
+            // Smooth whole-body canter pitch + bound + surge
+            let nx = ox * ca - oy * sa + surgeX;
+            let ny = alt + (ox * sa + oy * ca) + boundY;
+            let nz = Math.sin(stride * 0.5 - ox * 0.14) * 0.55 * env;
+
+            // Continuous elastic traveling stride wave along legs (smoothstep in y, smooth sin in x -> zero break!)
+            const legFactor = smoothstep01((-oy - 1.2) / 5.5);
+            if (legFactor > 0.001) {
+              const travelPhase = stride - ox * 0.24;
+              nx += Math.sin(travelPhase) * 0.58 * legFactor * env;
+              ny += Math.cos(travelPhase) * 0.42 * legFactor * env;
+            }
+
+            // Blue mane & tail flow smoothly in the wind
+            if (sw === 1) {
+              nx -= (0.28 + 0.28 * Math.sin(tScene * 6.5 + oy * 0.8)) * env;
+              ny += Math.sin(tScene * 7.0 + ox * 0.5) * 0.35 * env;
+              nz += Math.cos(tScene * 6.5 + oy * 0.4) * 0.65 * env;
+            }
+
+            localScratchPoints[j * 3]     = nx;
+            localScratchPoints[j * 3 + 1] = ny;
+            localScratchPoints[j * 3 + 2] = nz;
+          }
+        } else if (b.tileNum === 21) { // Flaming Sword: roaring flames billow upward while silver-white blade & gold hilt stay razor-sharp & steady
+          for (let j = 0; j < formationCount; j++) {
+            const sw = currSwatches ? currSwatches[j] : 0;
+            const px = localScratchPoints[j * 3], py = localScratchPoints[j * 3 + 1];
+            if (sw === 1 || sw === 2 || sw === 3) {
+              const hNorm = Math.max(0.15, (py - 8.0) / 16.0);
+              localScratchPoints[j * 3]     += Math.sin(tScene * 7.5 + py * 1.4) * (0.28 + hNorm * 0.48) * env;
+              localScratchPoints[j * 3 + 1] += Math.abs(Math.sin(tScene * 8.5 + px * 1.2)) * (0.35 + hNorm * 0.38) * env;
+              localScratchPoints[j * 3 + 2] += Math.cos(tScene * 6.0 + py * 1.1) * (0.38 * hNorm) * env;
+            }
+          }
+        } else if (b.tileNum === 27) { // Solstice Lantern: hanging pendulum sway + flickering inner flame
+          const sway = Math.sin(uBlock * Math.PI * 2.0) * 0.10 * env;
+          const ca = Math.cos(sway), sa = Math.sin(sway);
+          const pivotY = 24.5;
+          for (let j = 0; j < formationCount; j++) {
+            const sw = currSwatches ? currSwatches[j] : 0;
+            const lx = localScratchPoints[j * 3], ly = localScratchPoints[j * 3 + 1] - pivotY;
+            let nx = lx * ca - ly * sa;
+            let ny = pivotY + (lx * sa + ly * ca);
+            if (sw === 1 || sw === 2) {
+              nx += Math.sin(tScene * 7.2 + ny * 1.8) * 0.32 * env;
+              ny += Math.abs(Math.sin(tScene * 9.0 + nx * 1.5)) * 0.24 * env;
+            }
+            localScratchPoints[j * 3]     = nx;
+            localScratchPoints[j * 3 + 1] = ny;
+          }
+        } else if (b.tileNum === 30) { // NEW Mother's Night (Modraniht): gentle tender cradling rock
+          const cradle = Math.sin(uBlock * Math.PI * 2.0) * 0.055 * env;
+          const ca = Math.cos(cradle), sa = Math.sin(cradle);
+          const hover = Math.sin(uBlock * Math.PI * 2.0) * 0.25 * env;
+          for (let j = 0; j < formationCount; j++) {
+            const lx = localScratchPoints[j * 3], ly = localScratchPoints[j * 3 + 1] - 11.0;
+            localScratchPoints[j * 3]     = lx * ca - ly * sa;
+            localScratchPoints[j * 3 + 1] = 11.0 + (lx * sa + ly * ca) + hover;
+          }
+        } else if (b.tileNum === 9) { // Yule Log: warm flickering candle flame + holly leaf flutter
+          for (let j = 0; j < formationCount; j++) {
+            const sw = currSwatches ? currSwatches[j] : 0;
+            const px = localScratchPoints[j * 3], py = localScratchPoints[j * 3 + 1];
+            if (sw === 3) {
+              localScratchPoints[j * 3]     += Math.sin(tScene * 7.5 + py * 1.8) * 0.38 * env;
+              localScratchPoints[j * 3 + 1] += Math.abs(Math.sin(tScene * 9.5 + px)) * 0.28 * env;
+            } else if (sw === 1) {
+              localScratchPoints[j * 3]     += Math.sin(tScene * 3.8 + py * 0.6) * 0.22 * env;
+            }
+          }
+        } else if (b.tileNum === 28) { // Yule Tree: winter breeze branch sway + crown star pulse
+          const starPulse = 1.0 + Math.sin(uBlock * Math.PI * 6.0) * 0.12 * env;
+          for (let j = 0; j < formationCount; j++) {
+            const sw = currSwatches ? currSwatches[j] : 0;
+            const px = localScratchPoints[j * 3], py = localScratchPoints[j * 3 + 1];
+            if (sw === 1) {
+              localScratchPoints[j * 3]     = px * starPulse;
+              localScratchPoints[j * 3 + 1] = 23.2 + (py - 23.2) * starPulse;
+            } else {
+              const yNorm = Math.max(0, (py - 8.5) / 14.0);
+              localScratchPoints[j * 3] += Math.sin(tScene * 2.5 + py * 0.35) * (yNorm * 0.55) * env;
+            }
+          }
+        } else if (b.tileNum === 26) { // Evergreen Wreath: gentle breathing + twinkling stars + bow flutter
+          const breathe = 1.0 + Math.sin(uBlock * Math.PI * 2.0) * 0.03 * env;
+          for (let j = 0; j < formationCount; j++) {
+            const sw = currSwatches ? currSwatches[j] : 0;
+            const px = localScratchPoints[j * 3], py = localScratchPoints[j * 3 + 1];
+            localScratchPoints[j * 3]     = px * breathe;
+            localScratchPoints[j * 3 + 1] = alt + (py - alt) * breathe;
+            if (sw === 1) {
+              localScratchPoints[j * 3] += Math.sin(tScene * 4.5 + py * 0.6) * 0.22 * env;
+            } else if (sw === 2) {
+              localScratchPoints[j * 3 + 2] += Math.sin(tScene * 7.0 + j) * 0.45 * env;
+            }
+          }
+        } else if (b.tileNum === 5) { // NEW Hanging Yule Star: gentle ornament pendulum sway around top cord + glowing facet shimmer
+          const swing = Math.sin(uBlock * Math.PI * 3.0) * 0.14 * env;
+          const ca = Math.cos(swing), sa = Math.sin(swing);
+          const pivotY = 24.8;
+          for (let j = 0; j < formationCount; j++) {
+            const sw = currSwatches ? currSwatches[j] : 0;
+            const lx = localScratchPoints[j * 3], ly = localScratchPoints[j * 3 + 1] - pivotY;
+            localScratchPoints[j * 3]     = lx * ca - ly * sa;
+            localScratchPoints[j * 3 + 1] = pivotY + (lx * sa + ly * ca);
+            if (sw === 1) {
+              localScratchPoints[j * 3 + 2] += Math.sin(tScene * 6.5 + j * 0.2) * 0.38 * env;
+            }
+          }
+        } else if (b.tileNum === 23) { // Yule Bell: joyful ringing pendulum swing around top bow
+          const ring = Math.sin(uBlock * Math.PI * 4.0) * 0.22 * env;
+          const ca = Math.cos(ring), sa = Math.sin(ring);
+          const pivotY = 23.5;
+          for (let j = 0; j < formationCount; j++) {
+            const sw = currSwatches ? currSwatches[j] : 0;
+            const lx = localScratchPoints[j * 3], ly = localScratchPoints[j * 3 + 1] - pivotY;
+            if (sw === 0) {
+              localScratchPoints[j * 3]     = lx * ca - ly * sa;
+              localScratchPoints[j * 3 + 1] = pivotY + (lx * sa + ly * ca);
+            } else {
+              localScratchPoints[j * 3]     += ring * 1.2;
+            }
+          }
+        } else if (b.tileNum === 35) { // Rustic Celtic MERRY YULE: regal hover + twinkling solstice sparkles
+          const hover = Math.sin(uBlock * Math.PI * 2.0) * 0.35 * env;
+          for (let j = 0; j < formationCount; j++) {
+            const sw = currSwatches ? currSwatches[j] : 0;
+            const px = localScratchPoints[j * 3];
+            localScratchPoints[j * 3 + 1] += hover;
+            if (sw === 3) {
+              localScratchPoints[j * 3 + 2] += Math.sin(tScene * 6.5 + px * 0.5) * 0.65 * env;
+              localScratchPoints[j * 3 + 1] += Math.cos(tScene * 5.5 + j * 0.3) * 0.25 * env;
+            }
+          }
+        } else {
+          // Organic gentle rock/hover for horns, goat, stocking
+          const tilt = Math.sin(uBlock * Math.PI * 2.0) * 0.075 * env;
+          const ca = Math.cos(tilt), sa = Math.sin(tilt);
+          const hover = Math.sin(uBlock * Math.PI * 2.0) * 0.32 * env;
+          for (let j = 0; j < formationCount; j++) {
+            const lx = localScratchPoints[j * 3], ly = localScratchPoints[j * 3 + 1] - alt;
+            localScratchPoints[j * 3]     = lx * ca - ly * sa;
+            localScratchPoints[j * 3 + 1] = alt + (lx * sa + ly * ca) + hover;
+          }
+        }
+
+        for (let j = 0; j < formationCount; j++) {
+          transformToSky(localScratchPoints[j * 3], localScratchPoints[j * 3 + 1], localScratchPoints[j * 3 + 2], alt, scl, curRotY, skyPosA);
+          targetPositions[j * 3]     = skyPosA.x;
+          targetPositions[j * 3 + 1] = skyPosA.y;
+          targetPositions[j * 3 + 2] = skyPosA.z;
+          if (currSwatches) droneSwatchIndices[j] = currSwatches[j];
+          isDroneVisible[j] = 1;
+        }
+
+        applyDirectColor(b);
+        break;
+      } else if (showT >= formEnd && showT < transEnd) {
+        const nextIdx = (i + 1 < timelineData.formationBlocks.length) ? i + 1 : 0;
+        const nextB = timelineData.formationBlocks[nextIdx];
+        activePhaseLabel = `${b.name} → ${nextB.name}`;
+        const nextTargets = formationTrajectories[nextIdx];
+        const nextSwatches = formationSwatchStore[nextIdx];
+
+        const progress = (showT - formEnd) / b.transDur;
+        const ease = smoothstep01(progress);
+        const arc = Math.sin(Math.PI * progress);
+
+        const nextAlt = nextB.altitude || 16.0;
+        const nextScl = nextB.scale || 1.0;
+        const interpAlt = alt + (nextAlt - alt) * ease;
+        const interpScl = scl + (nextScl - scl) * ease;
+
+        const nextV0y = THREE.MathUtils.degToRad(nextB.rotStartY || 0);
+        const curRotY = v1y + (nextV0y - v1y) * ease;
+
+        localScratchPoints.set(currTargets.subarray(0, formationCount * 3));
+        const motionStyle = b.transMotion || "aurora_ribbon";
+
+        for (let j = 0; j < formationCount; j++) {
+          transformToSky(localScratchPoints[j * 3], localScratchPoints[j * 3 + 1], localScratchPoints[j * 3 + 2], interpAlt, interpScl, curRotY, skyPosA);
+          transformToSky(nextTargets[j * 3], nextTargets[j * 3 + 1], nextTargets[j * 3 + 2], interpAlt, interpScl, curRotY, skyPosB);
+
+          let midX = skyPosA.x + (skyPosB.x - skyPosA.x) * ease;
+          let midY = skyPosA.y + (skyPosB.y - skyPosA.y) * ease;
+          let midZ = skyPosA.z + (skyPosB.z - skyPosA.z) * ease;
+
+          if (motionStyle === "cw_swirl") {
+            // Pure fluid CLOCKWISE swirl matching the clockwise rotation momentum of Act V circular emblems!
+            const dist = Math.hypot(midX, midY - interpAlt);
+            const angle = Math.atan2(midY - interpAlt, midX) - progress * (Math.PI * 2.0);
+            const expand = dist * (1.0 + arc * 0.34);
+            midX = Math.cos(angle) * expand;
+            midY = interpAlt + Math.sin(angle) * expand;
+            midZ += Math.sin(angle * 2.0 + progress * Math.PI * 2.0) * (arc * 5.2);
+          } else if (motionStyle === "aurora_ribbon") {
+            const curtainPhase = (midX * 0.22) + progress * Math.PI * 2.4;
+            midX += Math.sin(curtainPhase * 0.7) * (arc * 4.5);
+            midY += Math.sin(curtainPhase) * (arc * 5.8);
+            midZ += Math.cos(curtainPhase * 1.15) * (arc * 7.5);
+          } else if (motionStyle === "blizzard_swirl") {
+            const dist = Math.hypot(midX, midY - interpAlt);
+            const swirlA = Math.atan2(midY - interpAlt, midX) - progress * Math.PI * 2.0;
+            const expR = dist * (1.0 + arc * 0.35);
+            midX = Math.cos(swirlA) * expR + Math.sin(progress * Math.PI * 2.0) * (arc * 4.0);
+            midY = interpAlt + Math.sin(swirlA) * expR;
+            midZ += Math.cos(swirlA * 1.5 + progress * Math.PI * 2.0) * (arc * 7.0);
+          } else if (motionStyle === "starlight_burst") {
+            const dirX = midX, dirY = midY - interpAlt;
+            const len = Math.max(0.1, Math.hypot(dirX, dirY));
+            const shell = ((j % 4) + 1) * 0.28;
+            const burst = arc * 12.5 * shell;
+            midX += (dirX / len) * burst;
+            midY += (dirY / len) * burst;
+            midZ += Math.sin((j / formationCount) * Math.PI * 10.0 + progress * Math.PI * 2.0) * (arc * 8.0);
+          } else if (motionStyle === "solstice_helix") {
+            const strand = (j % 2 === 0) ? 1 : -1;
+            const hAng = progress * Math.PI * 2.6 * strand + (j / formationCount) * Math.PI * 4.0;
+            midX += Math.cos(hAng) * (arc * 8.0);
+            midY += Math.sin(hAng * 0.5) * (arc * 4.5);
+            midZ += Math.sin(hAng) * (arc * 8.0);
+          } else if (motionStyle === "vortex") {
+            const dist = Math.hypot(midX, midY - interpAlt);
+            const angle = Math.atan2(midY - interpAlt, midX) - progress * (Math.PI * 2.22);
+            const expand = dist * (1.0 + arc * 0.38);
+            midX = Math.cos(angle) * expand;
+            midY = interpAlt + Math.sin(angle) * expand;
+            midZ += Math.sin(j * 0.15 + progress * Math.PI * 2.0) * (arc * 4.5);
+          } else if (motionStyle === "explosion") {
+            const dirX = midX, dirY = midY - interpAlt;
+            const len = Math.max(0.1, Math.hypot(dirX, dirY));
+            const blast = arc * 14.0 * (0.8 + (j % 12) * 0.035);
+            midX += (dirX / len) * blast;
+            midY += (dirY / len) * blast;
+            midZ += (Math.sin(j * 37.1) * 2.0 - 1.0) * (arc * 7.5);
+          } else if (motionStyle === "celtic_swirl") {
+            const phase = (j / formationCount) * Math.PI * 4.0;
+            midX += Math.cos(phase + progress * Math.PI) * (arc * 8.5);
+            midY += Math.sin(progress * Math.PI * 2.0 + phase) * (arc * 5.0);
+            midZ += Math.sin(progress * Math.PI * 3.0 + (j % 5)) * (arc * 7.0);
+          } else if (motionStyle === "helix") {
+            const angle = progress * Math.PI * 2.4 + (j % 24) * (Math.PI / 12);
+            midX += Math.cos(angle) * (9.5 * arc);
+            midY += Math.sin(angle) * (arc * 4.0);
+            midZ += Math.sin(angle) * (9.5 * arc);
+          } else if (motionStyle === "cascade_wave") {
+            const waveX = (midX + 20.0) / 40.0;
+            const phase = progress * Math.PI * 2.5 - waveX * Math.PI * 2.0;
+            midY += Math.sin(phase) * (arc * 7.5);
+            midZ += Math.cos(phase) * (arc * 6.0);
+          } else if (motionStyle === "winged_sweep") {
+            const spatialPhase = midX * 0.14 + (midY - interpAlt) * 0.10;
+            const waveA = progress * Math.PI * 2.0 + spatialPhase;
+            midX += Math.sin(waveA) * (arc * 4.5);
+            midY += Math.cos(waveA * 0.85) * (arc * 3.8);
+            midZ += Math.sin(waveA + Math.PI * 0.5) * (arc * 5.5);
+          } else if (motionStyle === "fire_spiral") {
+            const spin = progress * Math.PI * 3.0 + (j % 16) * (Math.PI / 8);
+            const rad = arc * (4.0 + (j % 7) * 0.85);
+            midX += Math.cos(spin) * rad;
+            midY += arc * 5.0 + Math.sin(spin * 1.5) * (arc * 2.5);
+            midZ += Math.sin(spin) * rad;
+          } else if (motionStyle === "cauldron_vortex") {
+            const rDist = Math.hypot(midX, midY - interpAlt);
+            const swirlA = Math.atan2(midY - interpAlt, midX) - progress * Math.PI * 2.4;
+            const rMod = rDist * (1.0 + arc * 0.42);
+            midX = Math.cos(swirlA) * rMod;
+            midY = interpAlt + Math.sin(swirlA) * rMod + Math.sin(progress * Math.PI * 2.0 + j * 0.15) * (arc * 3.5);
+            midZ += Math.cos(swirlA * 2.0) * (arc * 6.0);
+          } else if (motionStyle === "lunar_arc") {
+            const flightPhase = progress * Math.PI - (j / formationCount) * 0.6;
+            midX += Math.cos(flightPhase * 2.0) * (arc * 7.5);
+            midY += arc * 7.0 + Math.sin(j * 0.25) * (arc * 2.0);
+            midZ += Math.sin(progress * Math.PI * 2.0 + (j % 9) * 0.4) * (arc * 7.5);
+          }
+
+          targetPositions[j * 3]     = midX;
+          targetPositions[j * 3 + 1] = Math.max(0.5, midY);
+          targetPositions[j * 3 + 2] = midZ;
+          isDroneVisible[j] = 1;
+
+          if (ease > 0.5 && nextSwatches) droneSwatchIndices[j] = nextSwatches[j];
+          else if (currSwatches) droneSwatchIndices[j] = currSwatches[j];
+        }
+
+        const palA = b.palette || ["#ffffff"], palB = nextB.palette || ["#ffffff"];
+        for (let j = 0; j < formationCount; j++) {
+          const swatchA = currSwatches ? (currSwatches[j] % palA.length) : 0;
+          const swatchB = nextSwatches ? (nextSwatches[j] % palB.length) : 0;
+          prevBlockColor.set(palA[swatchA]);
+          nextBlockColor.set(palB[swatchB]);
+          tempColor.lerpColors(prevBlockColor, nextBlockColor, ease);
+          targetColors[j * 3]     = tempColor.r;
+          targetColors[j * 3 + 1] = tempColor.g;
+          targetColors[j * 3 + 2] = tempColor.b;
+        }
+        break;
+      }
+      curT = transEnd;
+    }
+
+    if (precipConfig.enabled) {
+      const tInShow = t - takeoffConfig.dur;
+      for (let i = formationCount; i < activeDroneCount; i++) {
+        evaluateSnowDrone(i, tInShow, targetPositions, targetColors, isDroneVisible);
+      }
+    }
+  }
+  // 3. Climax 4-Movement Dynamic Abstract Chromatic Fireworks & Nebula Symphony + Seamless Ground Landing
+  //    100% cloudy, organic, constantly evolving 3D motion (no static cyclone, no linear bands) + explosive dynamic flashing throughout!
+  else {
+    const landT = t - showBodyEnd;
+    const u = THREE.MathUtils.clamp(landT / landingConfig.dur, 0, 1);
+    const lastTargets = formationTrajectories[formationTrajectories.length - 1];
+    const lastB = timelineData.formationBlocks[timelineData.formationBlocks.length - 1];
+    const alt = lastB.altitude || 16.0;
+    const scl = lastB.scale || 1.0;
+    const v1y = THREE.MathUtils.degToRad(lastB.rotEndY || 0);
+
+    // Smooth C1 movement blend envelopes across the 28-second finale
+    const eBurst     = smoothstep01(u / 0.20);                 // 0.00..0.20: Explosive Supernova Burst out of Celtic MERRY YULE
+    const eImplode   = smoothstep01((u - 0.18) / 0.12);        // 0.18..0.30: Dynamic Gravity Implosion -> Twin-Nebula Detonation
+    const eFireworks = smoothstep01((u - 0.44) / 0.12);        // 0.44..0.56: Fracture into 5 Blooming Cosmic Firework Clouds
+    const eDesc      = smoothstep01((u - 0.70) / 0.30);        // 0.70..1.00: Chromatic Clockwise Vortex & Exact Ground Landing
+
+    if (u < 0.21) activePhaseLabel = "Finale I: Supernova Shatter";
+    else if (u < 0.46) activePhaseLabel = "Finale II: Implosion & Twin Nebula";
+    else if (u < 0.71) activePhaseLabel = "Finale III: 5-Cloud Fireworks Cascade";
+    else activePhaseLabel = "Finale IV: Chromatic Vortex Landing";
+
+    const showEndInShow = showBodyEnd - takeoffConfig.dur;
+
+    // Implosion pinch around u = 0.285 -> dramatic inward crush followed by huge outward detonation!
+    const implodeDist = Math.abs(u - 0.285);
+    const implodeCrush = Math.exp(-(implodeDist * implodeDist) / 0.0022); // Peaks sharply to 1.0 at u=0.285
+
+    // 5 floating 3D firework nebula puff centers for Movement 3
+    const puffCenters = [
+      { x: -16.5, y: 23.5, z: -4.5, phase: 0.0 },
+      { x:  16.5, y: 24.0, z:  4.5, phase: 1.3 },
+      { x:   0.0, y: 26.5, z: -7.0, phase: 2.6 },
+      { x: -10.5, y: 12.5, z:  8.5, phase: 3.9 },
+      { x:  11.5, y: 13.0, z: -6.5, phase: 5.1 }
+    ];
+
+    // Fast dramatic color-palette flash beats every ~0.85s for maximum dynamic flashing excitement
+    const fastBeat = Math.floor(landT * 1.18);
+    const beatHueBase = (fastBeat * 0.381966) % 1.0;
+
+    for (let i = 0; i < activeDroneCount; i++) {
+      const gx = groundPositions[i * 3], gy = groundPositions[i * 3 + 1], gz = groundPositions[i * 3 + 2];
+
+      let startX = gx, startY = 16.0, startZ = gz;
+      if (i < formationCount) {
+        transformToSky(lastTargets[i * 3], lastTargets[i * 3 + 1], lastTargets[i * 3 + 2], alt, scl, v1y, skyPosA);
+        startX = skyPosA.x; startY = skyPosA.y; startZ = skyPosA.z;
+      } else {
+        evaluateSnowDrone(i, showEndInShow, targetPositions, targetColors, isDroneVisible);
+        startX = targetPositions[i * 3]; startY = targetPositions[i * 3 + 1]; startZ = targetPositions[i * 3 + 2];
+      }
+
+      const frac = (i + 0.5) / activeDroneCount;
+      const phi = Math.acos(1.0 - 2.0 * frac);
+      const seedA = (i * 1.6180339) % (Math.PI * 2.0);
+      const seedB = (i * 2.7182818) % (Math.PI * 2.0);
+      const seedC = ((i * 73) % 100) / 100.0;
+
+      // Movement 1: Explosive Expanding Solstice Supernova Cloud
+      const theta1 = i * GOLDEN - landT * 1.5; // Clockwise swirl momentum
+      const rBurst = (18.0 + seedC * 9.5) + Math.sin(landT * 4.2 + seedA * 2.0) * 3.8;
+      const m1X = Math.sin(phi) * Math.cos(theta1) * rBurst + Math.sin(landT * 3.1 + seedB) * 3.0;
+      const m1Y = alt + Math.cos(phi) * (rBurst * 0.72) + Math.cos(landT * 3.5 + seedA) * 2.8;
+      const m1Z = Math.sin(phi) * Math.sin(theta1) * rBurst + Math.sin(landT * 2.8 - seedB) * 3.0;
+
+      // Movement 2: Gravity Implosion Core -> Booming Twin-Lobe Figure-8 Nebula Detonation
+      const lobeSign = (i % 2 === 0) ? 1.0 : -1.0;
+      const lobeOrbit = landT * 1.25;
+      const lobeOffset = (1.0 - implodeCrush) * 12.5;
+      const lobeCx = Math.cos(lobeOrbit) * lobeOffset * lobeSign;
+      const lobeCy = alt + Math.sin(lobeOrbit * 1.4) * 5.2 * lobeSign;
+      const lobeCz = Math.sin(lobeOrbit) * lobeOffset * 0.75 * lobeSign;
+
+      const rLobeBase = (1.0 - implodeCrush * 0.78) * (7.5 + seedC * 8.5);
+      const theta2 = i * GOLDEN - landT * 2.1 * lobeSign;
+      const m2X = lobeCx + Math.sin(phi) * Math.cos(theta2) * rLobeBase + Math.sin(landT * 3.4 + seedB * 2.0) * (2.6 * (1.0 - implodeCrush * 0.7));
+      const m2Y = lobeCy + Math.cos(phi) * (rLobeBase * 0.85) + Math.cos(landT * 3.8 + seedA * 2.0) * (2.4 * (1.0 - implodeCrush * 0.7));
+      const m2Z = lobeCz + Math.sin(phi) * Math.sin(theta2) * rLobeBase + Math.sin(landT * 3.0 - seedA * 2.0) * (2.6 * (1.0 - implodeCrush * 0.7));
+
+      // Movement 3: 5 Blooming Cosmic Firework Clouds cascading & pulsing in 3D space
+      const puffIdx = i % 5;
+      const puff = puffCenters[puffIdx];
+      const puffWave = 0.5 + 0.5 * Math.sin(landT * 2.4 - puff.phase); // Independent staggered firework bloom per puff!
+      const puffDriftAngle = landT * 0.65 + puff.phase;
+      const pCx = puff.x * Math.cos(puffDriftAngle * 0.35) - puff.z * Math.sin(puffDriftAngle * 0.35);
+      const pCy = puff.y + Math.sin(landT * 1.8 + puff.phase) * 3.2;
+      const pCz = puff.x * Math.sin(puffDriftAngle * 0.35) + puff.z * Math.cos(puffDriftAngle * 0.35);
+
+      const rPuff = (3.8 + puffWave * 7.8) * (0.55 + 0.45 * seedC);
+      const puffTheta = (i * GOLDEN) - landT * (1.8 + puffIdx * 0.25);
+      const m3X = pCx + Math.sin(phi) * Math.cos(puffTheta) * rPuff + Math.sin(landT * 4.5 + seedA) * 1.4;
+      const m3Y = pCy + Math.cos(phi) * (rPuff * 0.92) + Math.cos(landT * 4.1 + seedB) * 1.4;
+      const m3Z = pCz + Math.sin(phi) * Math.sin(puffTheta) * rPuff + Math.sin(landT * 3.9 - seedA) * 1.4;
+
+      // Blend smoothly across Movements 0 -> 1 -> 2 -> 3
+      let curX = THREE.MathUtils.lerp(startX, m1X, eBurst);
+      let curY = THREE.MathUtils.lerp(startY, m1Y, eBurst);
+      let curZ = THREE.MathUtils.lerp(startZ, m1Z, eBurst);
+
+      curX = THREE.MathUtils.lerp(curX, m2X, eImplode);
+      curY = THREE.MathUtils.lerp(curY, m2Y, eImplode);
+      curZ = THREE.MathUtils.lerp(curZ, m2Z, eImplode);
+
+      curX = THREE.MathUtils.lerp(curX, m3X, eFireworks);
+      curY = THREE.MathUtils.lerp(curY, m3Y, eFireworks);
+      curZ = THREE.MathUtils.lerp(curZ, m3Z, eFireworks);
+
+      // Movement 4: Dynamic Clockwise Swirling Multi-Vortex Descent & Exact Ground Touchdown
+      const spiralAngle = -(1.0 - eDesc) * Math.PI * 5.0 + (i % 3) * (Math.PI * 2 / 3) + seedA * 0.3 * (1.0 - eDesc);
+      const spiralRadius = Math.sin(Math.PI * eDesc) * 9.2;
+
+      const finalX = THREE.MathUtils.lerp(curX, gx, eDesc) + Math.cos(spiralAngle) * spiralRadius;
+      const finalY = Math.max(0.12, THREE.MathUtils.lerp(curY, gy, eDesc));
+      const finalZ = THREE.MathUtils.lerp(curZ, gz, eDesc) + Math.sin(spiralAngle) * spiralRadius;
+
+      targetPositions[i * 3]     = finalX;
+      targetPositions[i * 3 + 1] = finalY;
+      targetPositions[i * 3 + 2] = finalZ;
+
+      // HIGH-EXCITEMENT DYNAMIC FLASHING CHROMATIC ENGINE (active across ALL 4 movements!)
+      const distFromCore = Math.hypot(finalX, finalY - alt, finalZ);
+      const shockWave = Math.sin(distFromCore * 0.48 - landT * 8.5);
+      const crossWave = Math.cos((finalX * 0.25 + finalY * 0.3) - landT * 6.5);
+
+      // Per-puff firework detonation flashes + rapid random cluster lightning strobes
+      const puffFlash = (u >= 0.42 && u < 0.76) ? Math.pow(Math.max(0, Math.sin(landT * 4.8 - puff.phase)), 6.0) : 0.0;
+      const clusterId = (i % 17);
+      const strobe = Math.sin(landT * 17.5 + clusterId * 2.1 + seedA * 5.0) * Math.cos(landT * 11.5 - seedB * 4.0);
+      const isWhiteStrobe = (strobe > 0.68) || (implodeCrush > 0.72 && (i % 3 === 0)) || (puffFlash > 0.78);
+      const isNeonFlip = (shockWave > 0.48) || (crossWave > 0.65);
+
+      // Bold hue jumps per puff, per lobe, and per shockwave beat
+      const regionHueShift = (u >= 0.44 && u < 0.74) ? (puffIdx * 0.20) : (lobeSign > 0 ? 0.0 : 0.45);
+      let hue = (beatHueBase + regionHueShift + landT * 0.52 + frac * 0.45 + shockWave * 0.24) % 1.0;
+      if (hue < 0) hue += 1.0;
+
+      let sat = 1.0;
+      let light = 0.58;
+
+      if (isWhiteStrobe) {
+        // Blinding cosmic firework/lightning flash (alternating pure star-white & ultra-bright electric gold/cyan/magenta)
+        if ((clusterId + fastBeat) % 2 === 0 || implodeCrush > 0.72) {
+          sat = 0.12;
+          light = 0.96;
+        } else {
+          hue = (hue + 0.5) % 1.0;
+          sat = 1.0;
+          light = 0.74;
+        }
+      } else if (isNeonFlip) {
+        hue = (hue + 0.36) % 1.0;
+        light = 0.66;
+      }
+
+      tempColor.setHSL(hue, sat, light);
+      targetColors[i * 3]     = tempColor.r;
+      targetColors[i * 3 + 1] = tempColor.g;
+      targetColors[i * 3 + 2] = tempColor.b;
+      isDroneVisible[i] = 1;
+    }
+  }
+}
+
+// Seamless Ground-Pad White Loop Boundary
+function applyGroundPadWhiteTransition(phase, uPhase) {
+  if (formationTrajectories.length === 0) return;
+  const formationCount = precipConfig.enabled ? Math.max(50, activeDroneCount - precipConfig.count) : activeDroneCount;
+  const u = THREE.MathUtils.clamp(uPhase, 0.0, 1.0);
+
+  if (phase === "POST_SHOW") {
+    evaluateTimeline(TOTAL_DURATION);
+    activePhaseLabel = "Ground Pad (Fade to White)";
+    const easeW = smoothstep01((u - 0.12) / 0.72);
+
+    for (let i = 0; i < activeDroneCount; i++) {
+      targetPositions[i * 3]     = groundPositions[i * 3];
+      targetPositions[i * 3 + 1] = groundPositions[i * 3 + 1];
+      targetPositions[i * 3 + 2] = groundPositions[i * 3 + 2];
+      targetColors[i * 3]     += (1.0 - targetColors[i * 3]) * easeW;
+      targetColors[i * 3 + 1] += (1.0 - targetColors[i * 3 + 1]) * easeW;
+      targetColors[i * 3 + 2] += (1.0 - targetColors[i * 3 + 2]) * easeW;
+      isDroneVisible[i] = 1;
+    }
+  } else if (phase === "PRE_SHOW") {
+    evaluateTimeline(0.0);
+    activePhaseLabel = "Ground Pad (Pre-Show)";
+    const easeCol = smoothstep01((u - 0.12) / 0.72);
+
+    for (let i = 0; i < formationCount; i++) {
+      targetPositions[i * 3]     = groundPositions[i * 3];
+      targetPositions[i * 3 + 1] = groundPositions[i * 3 + 1];
+      targetPositions[i * 3 + 2] = groundPositions[i * 3 + 2];
+      targetColors[i * 3]     = 1.0 + (targetColors[i * 3] - 1.0) * easeCol;
+      targetColors[i * 3 + 1] = 1.0 + (targetColors[i * 3 + 1] - 1.0) * easeCol;
+      targetColors[i * 3 + 2] = 1.0 + (targetColors[i * 3 + 2] - 1.0) * easeCol;
+      isDroneVisible[i] = 1;
+    }
+
+    const easeSnowFade = smoothstep01((u - 0.12) / 0.62);
+    for (let i = formationCount; i < activeDroneCount; i++) {
+      targetPositions[i * 3]     = groundPositions[i * 3];
+      targetPositions[i * 3 + 1] = groundPositions[i * 3 + 1];
+      targetPositions[i * 3 + 2] = groundPositions[i * 3 + 2];
+      if (u < 0.78) {
+        const w = 1.0 - easeSnowFade * 0.94;
+        targetColors[i * 3]     = w;
+        targetColors[i * 3 + 1] = w;
+        targetColors[i * 3 + 2] = w;
+        isDroneVisible[i] = 1;
+      } else {
+        targetColors[i * 3]     = 0.0;
+        targetColors[i * 3 + 1] = 0.0;
+        targetColors[i * 3 + 2] = 0.0;
+        isDroneVisible[i] = 0;
+      }
+    }
+  }
+}
+
+// -------------------------------------------------------------
+// PHYSICS GLB EXPORTER WITH SCALE-ENCODED COLOR & INVISIBLE SNOW RETURN
+// -------------------------------------------------------------
+window.bakeAndDownloadGLB = async function() {
+  const statusEl = document.getElementById("hud-status");
+  const exportBtn = document.getElementById("btn-export");
+  if (statusEl) statusEl.textContent = "Baking 60Hz Yule GLB physics...";
+  if (exportBtn) exportBtn.disabled = true;
+
+  await new Promise(r => setTimeout(r, 30));
+  await buildShowTrajectoryData();
+
+  const savedPlayhead  = playheadTime;
+  const savedTargetPos = new Float32Array(targetPositions);
+  const savedTargetCol = new Float32Array(targetColors);
+  const savedVisible   = new Uint8Array(isDroneVisible);
+  const savedSwatches  = new Uint8Array(droneSwatchIndices);
+
+  const root = new THREE.Group();
+  root.name = "YuleDroneFleet";
+
+  const sphereGeom = new THREE.SphereGeometry(0.25, 8, 6);
+  const droneMat = new THREE.MeshBasicMaterial({ color: 0xffffff });
+
+  for (let i = 0; i < activeDroneCount; i++) {
+    const drone = new THREE.Mesh(sphereGeom, droneMat);
+    drone.name = `Drone_${i}`;
+    root.add(drone);
+  }
+
+  const SPRING = 11.5;
+  const DAMPING = 5.2;
+  const MAX_DRONE_SPEED = 14.5;
+
+  const simPositions = new Float32Array(activeDroneCount * 3);
+  const simVelocities = new Float32Array(activeDroneCount * 3);
+  const simColors = new Float32Array(activeDroneCount * 3);
+  simPositions.set(groundPositions.subarray(0, activeDroneCount * 3));
+
+  const sampleFPS = 15;
+  const BAKE_TOTAL_DURATION = PRE_SHOW_DELAY + TOTAL_DURATION + POST_SHOW_DELAY;
+  const totalFrames = Math.floor(BAKE_TOTAL_DURATION * sampleFPS);
+  const times = new Float32Array(totalFrames);
+  for (let f = 0; f < totalFrames; f++) times[f] = f / sampleFPS;
+
+  const positions = Array.from({ length: activeDroneCount }, () => new Float32Array(totalFrames * 3));
+  const scales = Array.from({ length: activeDroneCount }, () => new Float32Array(totalFrames * 3));
+
+  const physicsSubsteps = 4;
+  const dt = (1 / sampleFPS) / physicsSubsteps;
+  const totalSubsteps = totalFrames * physicsSubsteps;
+  let frameIdx = 0;
+  const formationCount = precipConfig.enabled ? Math.max(50, activeDroneCount - precipConfig.count) : activeDroneCount;
+  const showBodyEnd = TOTAL_DURATION - landingConfig.dur;
+
+  applyGroundPadWhiteTransition("PRE_SHOW", 0.0);
+  simColors.set(targetColors.subarray(0, activeDroneCount * 3));
+
+  for (let s = 0; s < totalSubsteps; s++) {
+    const simTime = s * dt;
+    let showTime = 0.0;
+    if (simTime < PRE_SHOW_DELAY) {
+      applyGroundPadWhiteTransition("PRE_SHOW", simTime / PRE_SHOW_DELAY);
+      showTime = 0.0;
+    } else if (simTime <= PRE_SHOW_DELAY + TOTAL_DURATION) {
+      showTime = simTime - PRE_SHOW_DELAY;
+      evaluateTimeline(showTime);
+    } else {
+      const uPost = (simTime - (PRE_SHOW_DELAY + TOTAL_DURATION)) / POST_SHOW_DELAY;
+      applyGroundPadWhiteTransition("POST_SHOW", uPost);
+      showTime = TOTAL_DURATION;
+    }
+
+    const inShowBody = (showTime > takeoffConfig.dur && showTime < showBodyEnd);
+
+    for (let i = 0; i < activeDroneCount; i++) {
+      const idx = i * 3;
+      let px = simPositions[idx], py = simPositions[idx + 1], pz = simPositions[idx + 2];
+      let vx = simVelocities[idx], vy = simVelocities[idx + 1], vz = simVelocities[idx + 2];
+
+      const fx = (targetPositions[idx] - px) * SPRING - vx * DAMPING;
+      const fy = (targetPositions[idx + 1] - py) * SPRING - vy * DAMPING;
+      const fz = (targetPositions[idx + 2] - pz) * SPRING - vz * DAMPING;
+
+      vx += fx * dt; vy += fy * dt; vz += fz * dt;
+
+      const speed = Math.sqrt(vx * vx + vy * vy + vz * vz);
+      if (speed > MAX_DRONE_SPEED) {
+        vx = (vx / speed) * MAX_DRONE_SPEED;
+        vy = (vy / speed) * MAX_DRONE_SPEED;
+        vz = (vz / speed) * MAX_DRONE_SPEED;
+      }
+
+      simPositions[idx]     += vx * dt;
+      simPositions[idx + 1] += vy * dt;
+      simPositions[idx + 2] += vz * dt;
+      simVelocities[idx] = vx; simVelocities[idx + 1] = vy; simVelocities[idx + 2] = vz;
+
+      if (i >= formationCount && inShowBody && vy > -0.15) {
+        isDroneVisible[i] = 0;
+      }
+
+      if (isDroneVisible[i] === 0) {
+        simColors[idx]     = 0.0;
+        simColors[idx + 1] = 0.0;
+        simColors[idx + 2] = 0.0;
+      } else {
+        // Faster color response during Finale so crazy flashing bursts stay crisp in the baked GLB too
+        const colorRate = (showTime >= showBodyEnd) ? 32.0 : 18.0;
+        const colorStep = Math.min(1.0, colorRate * dt);
+        simColors[idx]     += (targetColors[idx] - simColors[idx]) * colorStep;
+        simColors[idx + 1] += (targetColors[idx + 1] - simColors[idx + 1]) * colorStep;
+        simColors[idx + 2] += (targetColors[idx + 2] - simColors[idx + 2]) * colorStep;
+      }
+    }
+
+    if (s % physicsSubsteps === 0 && frameIdx < totalFrames) {
+      for (let i = 0; i < activeDroneCount; i++) {
+        const idx = i * 3;
+        positions[i][frameIdx * 3]     = simPositions[idx];
+        positions[i][frameIdx * 3 + 1] = simPositions[idx + 1];
+        positions[i][frameIdx * 3 + 2] = -simPositions[idx + 2];
+
+        if (isDroneVisible[i] === 1) {
+          let r = simColors[idx], g = simColors[idx + 1], b = simColors[idx + 2];
+          let maxC = Math.max(r, g, b);
+          if (maxC < 0.06) {
+            const boost = maxC > 0.0001 ? (0.06 / maxC) : 1.0;
+            r = Math.max(0.06, r * boost);
+            g = g * boost;
+            b = b * boost;
+            maxC = Math.max(r, g, b);
+          }
+          if (maxC > 0.0001) {
+            r = Math.pow(Math.max(0, r / maxC), 1.30) * maxC;
+            g = Math.pow(Math.max(0, g / maxC), 1.30) * maxC;
+            b = Math.pow(Math.max(0, b / maxC), 1.30) * maxC;
+          }
+          scales[i][frameIdx * 3]     = Math.max(0.002, r);
+          scales[i][frameIdx * 3 + 1] = Math.max(0.002, g);
+          scales[i][frameIdx * 3 + 2] = Math.max(0.002, b);
+        } else {
+          scales[i][frameIdx * 3]     = 0.0;
+          scales[i][frameIdx * 3 + 1] = 0.0;
+          scales[i][frameIdx * 3 + 2] = 0.0;
+        }
+      }
+      frameIdx++;
+    }
+  }
+
+  playheadTime = savedPlayhead;
+  targetPositions.set(savedTargetPos);
+  targetColors.set(savedTargetCol);
+  isDroneVisible.set(savedVisible);
+  droneSwatchIndices.set(savedSwatches);
+
+  const tracks = [];
+  for (let i = 0; i < activeDroneCount; i++) {
+    tracks.push(new THREE.VectorKeyframeTrack(`Drone_${i}.position`, times, positions[i], THREE.InterpolateLinear));
+    tracks.push(new THREE.VectorKeyframeTrack(`Drone_${i}.scale`, times, scales[i], THREE.InterpolateLinear));
+  }
+
+  const clip = new THREE.AnimationClip("DroneShowFlight", BAKE_TOTAL_DURATION, tracks);
+
+  new GLTFExporter().parse(
+    root,
+    (buffer) => {
+      const blob = new Blob([buffer], { type: "application/octet-stream" });
+      const link = document.createElement("a");
+      link.href = URL.createObjectURL(blob);
+      link.download = "Yule_Drone_Show.glb";
+      link.click();
+      if (statusEl) statusEl.textContent = "Yule GLB exported!";
+      if (exportBtn) exportBtn.disabled = false;
+    },
+    (err) => {
+      console.error("Export error:", err);
+      if (statusEl) statusEl.textContent = "Export failed (see console)";
+      if (exportBtn) exportBtn.disabled = false;
+    },
+    { binary: true, animations: [clip] }
+  );
+};
+
+// HUD Controls Setup
+const btnPlay = document.getElementById("btn-play");
+const sceneSelect = document.getElementById("scene-select");
+const timeScrub = document.getElementById("time-scrub");
+const hudStatus = document.getElementById("hud-status");
+const btnExport = document.getElementById("btn-export");
+
+if (timeScrub) timeScrub.max = String(TOTAL_DURATION);
+
+const sceneStartTimes = [];
+let accumT = takeoffConfig.dur;
+for (const b of timelineData.formationBlocks) {
+  sceneStartTimes.push(accumT + 0.5);
+  accumT += b.dur + (b.transDur || 0);
+}
+
+function jumpToShowTime(targetTime) {
+  showState = "RUNNING";
+  playheadTime = targetTime;
+  evaluateTimeline(playheadTime);
+  const formationCount = precipConfig.enabled ? Math.max(50, activeDroneCount - precipConfig.count) : activeDroneCount;
+  const snapCount = (targetTime >= TOTAL_DURATION - landingConfig.dur) ? activeDroneCount : formationCount;
+  for (let i = 0; i < snapCount * 3; i++) {
+    currentPositions[i] = targetPositions[i];
+    velocities[i] = 0;
+    currentColors[i] = targetColors[i];
+  }
+}
+
+if (sceneSelect) {
+  const optTakeoff = document.createElement("option");
+  optTakeoff.value = "0";
+  optTakeoff.textContent = "0. Takeoff — Solstice Ascent (0s)";
+  sceneSelect.appendChild(optTakeoff);
+
+  for (let idx = 0; idx < timelineData.formationBlocks.length; idx++) {
+    const b = timelineData.formationBlocks[idx];
+    const startT = sceneStartTimes[idx] - 0.5;
+    const opt = document.createElement("option");
+    opt.value = String(sceneStartTimes[idx]);
+    const prefix = b.tileNum === 35 ? "★ " : (SPIN_TILES.has(b.tileNum) ? "↻ " : "");
+    opt.textContent = `${prefix}${b.name} (${Math.round(startT)}s)`;
+    sceneSelect.appendChild(opt);
+  }
+
+  const finaleStart = TOTAL_DURATION - landingConfig.dur;
+  const optLand = document.createElement("option");
+  optLand.value = String(finaleStart + 10.5);
+  optLand.textContent = `26. ★ Chromatic Nebula Finale & Landing (${Math.round(finaleStart)}s)`;
+  sceneSelect.appendChild(optLand);
+
+  sceneSelect.addEventListener("change", () => {
+    jumpToShowTime(parseFloat(sceneSelect.value));
+  });
+}
+
+document.querySelectorAll(".quick-jump").forEach(btn => {
+  btn.addEventListener("click", () => {
+    if (btn.hasAttribute("data-jump-finale")) {
+      const tFin = TOTAL_DURATION - landingConfig.dur + 10.5;
+      if (sceneSelect) sceneSelect.value = String(tFin);
+      jumpToShowTime(tFin);
+      return;
+    }
+    const idx = parseInt(btn.getAttribute("data-scene-idx"), 10);
+    if (!isNaN(idx) && sceneStartTimes[idx] !== undefined) {
+      if (sceneSelect) sceneSelect.value = String(sceneStartTimes[idx]);
+      jumpToShowTime(sceneStartTimes[idx]);
+    }
+  });
+});
+
+if (btnPlay) {
+  btnPlay.addEventListener("click", () => {
+    isPaused = !isPaused;
+    btnPlay.textContent = isPaused ? "Play" : "Pause";
+  });
+}
+
+if (timeScrub) {
+  timeScrub.addEventListener("input", () => {
+    const tVal = parseFloat(timeScrub.value);
+    if (isPaused) {
+      jumpToShowTime(tVal);
+    } else {
+      showState = "RUNNING";
+      playheadTime = tVal;
+      evaluateTimeline(playheadTime);
+    }
+  });
+}
+
+if (btnExport) {
+  btnExport.addEventListener("click", () => window.bakeAndDownloadGLB());
+}
+
+window.__yuleShow = {
+  isReady: () => formationTrajectories.length === timelineData.formationBlocks.length,
+  sceneCount: () => timelineData.formationBlocks.length,
+  totalDuration: () => TOTAL_DURATION,
+  jumpToScene: (idx) => {
+    if (sceneStartTimes[idx] !== undefined) jumpToShowTime(sceneStartTimes[idx]);
+  },
+  jumpToTime: (t) => jumpToShowTime(t),
+  setPaused: (p) => {
+    isPaused = !!p;
+    if (btnPlay) btnPlay.textContent = isPaused ? "Play" : "Pause";
+  },
+  getStatus: () => ({ phase: activePhaseLabel, playheadTime, totalDuration: TOTAL_DURATION, state: showState })
+};
+
+(async () => {
+  await buildShowTrajectoryData();
+  applyGroundPadWhiteTransition("PRE_SHOW", 0.0);
+  if (hudStatus) hudStatus.textContent = "Ready — 25 Formations Loaded";
+})();
+
+renderer.xr.addEventListener("sessionstart", () => {
+  document.body.classList.add("xr-active");
+  renderer.xr.setFoveation(0.0);
+  xrRig.position.set(0, 0, 38);
+  xrRig.rotation.set(0, 0, 0);
+});
+renderer.xr.addEventListener("sessionend", () => {
+  document.body.classList.remove("xr-active");
+});
+
+const SPRING = 11.5;
+const DAMPING = 5.2;
+const MAX_DRONE_SPEED = 14.5;
+
+let prevTime = performance.now();
+renderer.setAnimationLoop(now => {
+  const dt = Math.min(0.05, (now - prevTime) / 1000);
+  prevTime = now;
+
+  if (!isPaused) {
+    if (showState === "PRE_SHOW") {
+      pauseCountdown -= dt;
+      const uPre = 1.0 - Math.max(0.0, pauseCountdown / PRE_SHOW_DELAY);
+      applyGroundPadWhiteTransition("PRE_SHOW", uPre);
+      if (pauseCountdown <= 0) {
+        showState = "RUNNING";
+        playheadTime = 0.0;
+      }
+    } else if (showState === "RUNNING") {
+      playheadTime += dt;
+      if (playheadTime >= TOTAL_DURATION) {
+        playheadTime = TOTAL_DURATION;
+        evaluateTimeline(TOTAL_DURATION);
+        showState = "POST_SHOW";
+        pauseCountdown = POST_SHOW_DELAY;
+      } else {
+        evaluateTimeline(playheadTime);
+      }
+    } else if (showState === "POST_SHOW") {
+      pauseCountdown -= dt;
+      const uPost = 1.0 - Math.max(0.0, pauseCountdown / POST_SHOW_DELAY);
+      applyGroundPadWhiteTransition("POST_SHOW", uPost);
+      if (pauseCountdown <= 0) {
+        showState = "PRE_SHOW";
+        pauseCountdown = PRE_SHOW_DELAY;
+        playheadTime = 0.0;
+      }
+    }
+  } else {
+    evaluateTimeline(playheadTime);
+  }
+
+  if (timeScrub && document.activeElement !== timeScrub) {
+    timeScrub.value = String(playheadTime);
+  }
+  if (hudStatus && formationTrajectories.length === timelineData.formationBlocks.length && (!btnExport || !btnExport.disabled)) {
+    hudStatus.textContent = `${activePhaseLabel} (${playheadTime.toFixed(1)}s / ${TOTAL_DURATION.toFixed(0)}s)`;
+  }
+
+  dronePoints.material.size = Math.max(0.02, BASE_DRONE_SIZE * stageGroup.scale.x);
+  const formationCount = precipConfig.enabled ? Math.max(50, activeDroneCount - precipConfig.count) : activeDroneCount;
+  const showBodyEnd = TOTAL_DURATION - landingConfig.dur;
+  const inShowBody = (playheadTime > takeoffConfig.dur && playheadTime < showBodyEnd);
+  const inFinale = (playheadTime >= showBodyEnd);
+
+  for (let i = 0; i < activeDroneCount; i++) {
+    const idx = i * 3;
+    let px = currentPositions[idx], py = currentPositions[idx + 1], pz = currentPositions[idx + 2];
+    let vx = velocities[idx], vy = velocities[idx + 1], vz = velocities[idx + 2];
+
+    const fx = (targetPositions[idx] - px) * SPRING - vx * DAMPING;
+    const fy = (targetPositions[idx + 1] - py) * SPRING - vy * DAMPING;
+    const fz = (targetPositions[idx + 2] - pz) * SPRING - vz * DAMPING;
+
+    vx += fx * dt; vy += fy * dt; vz += fz * dt;
+
+    const speed = Math.sqrt(vx * vx + vy * vy + vz * vz);
+    if (speed > MAX_DRONE_SPEED) {
+      vx = (vx / speed) * MAX_DRONE_SPEED;
+      vy = (vy / speed) * MAX_DRONE_SPEED;
+      vz = (vz / speed) * MAX_DRONE_SPEED;
+    }
+
+    currentPositions[idx]     += vx * dt;
+    currentPositions[idx + 1] += vy * dt;
+    currentPositions[idx + 2] += vz * dt;
+    velocities[idx] = vx; velocities[idx + 1] = vy; velocities[idx + 2] = vz;
+
+    if (i >= formationCount && inShowBody && vy > -0.15) {
+      isDroneVisible[i] = 0;
+    }
+
+    if (isDroneVisible[i] === 0) {
+      currentColors[idx]     = 0.0;
+      currentColors[idx + 1] = 0.0;
+      currentColors[idx + 2] = 0.0;
+    } else {
+      // Snappy color response during the cloudy chromatic storm finale so flashes pop!
+      const colorRate = inFinale ? 26.0 : 7.5;
+      const colorStep = Math.min(1.0, colorRate * dt);
+      currentColors[idx]     += (targetColors[idx] - currentColors[idx]) * colorStep;
+      currentColors[idx + 1] += (targetColors[idx + 1] - currentColors[idx + 1]) * colorStep;
+      currentColors[idx + 2] += (targetColors[idx + 2] - currentColors[idx + 2]) * colorStep;
+    }
+  }
+
+  droneGeometry.attributes.position.needsUpdate = true;
+  droneGeometry.attributes.color.needsUpdate = true;
+
+  if (!renderer.xr.isPresenting) orbit.update();
+  renderer.render(scene, camera);
+});
+
+addEventListener("resize", () => {
+  camera.aspect = innerWidth / innerHeight;
+  camera.updateProjectionMatrix();
+  renderer.setSize(innerWidth, innerHeight);
+});
+</script>
+</body>
+</html>

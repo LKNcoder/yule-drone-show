@@ -502,10 +502,52 @@ export function generateProceduralShape(tileNum, out, count, swatchOut, altitude
   }
 }
 
-// Dedicated multi-layer sampler for Tile 9 (Yule Log), Tile 21 (Flaming Sword), and Tile 26 (Evergreen Wreath)
-// Ensures every critical sub-feature (berries, bow, sword blade/hilt, wreath stars & bow) gets crisp, dedicated contours!
+// Dedicated multi-layer sampler for complex multi-color tiles:
+// Tile 1 (World Tree), Tile 9 (Yule Log), Tile 21 (Flaming Sword),
+// Tile 22 (Freyja's Falcon), Tile 26 (Evergreen Wreath), and Tile 34 (Yule Horn).
 function sampleLayeredTileToDrones(imgData, binary, out, count, swatchOut, cx, cy, autoScale, altitude, tileNum, minY, maxY, minX, maxX) {
   let ptr = 0;
+
+  if (tileNum === 1) {
+    // New World Tree: 4 dedicated layers so Trunk/Branches/Celtic Roots, Crown Star, Triquetra, and Leaf Canopy all read crisply!
+    const mStar   = new Uint8Array(512 * 512);
+    const mTriq   = new Uint8Array(512 * 512);
+    const mBark   = new Uint8Array(512 * 512);
+    const mLeaves = new Uint8Array(512 * 512);
+
+    for (let y = 16; y < 496; y++) {
+      for (let x = 16; x < 496; x++) {
+        const idx = y * 512 + x;
+        if (!binary[idx]) continue;
+        const p4 = idx * 4;
+        const r = imgData[p4], g = imgData[p4 + 1], b = imgData[p4 + 2];
+        const hsv = rgbToHsv(r, g, b);
+        const hd = hsv.h;
+
+        if (y < 148 && x >= 194 && x <= 318 && !(hsv.s > 0.22 && hd >= 75 && hd < 168)) {
+          mStar[idx] = 1;
+        } else if (x >= 216 && x <= 296 && y >= 268 && y <= 342 && hsv.s > 0.35 && hd >= 32 && hd < 70 && hsv.v > 0.62) {
+          mTriq[idx] = 1;
+        } else if (hsv.s > 0.22 && hd >= 75 && hd < 168) {
+          mLeaves[idx] = 1;
+        } else {
+          mBark[idx] = 1;
+        }
+      }
+    }
+
+    const qStar   = Math.round(count * 0.12);
+    const qTriq   = Math.round(count * 0.11);
+    const qBark   = Math.round(count * 0.48);
+    const qLeaves = count - qStar - qTriq - qBark;
+
+    ptr = sampleBinaryMaskLayer(mStar,   imgData, qStar,   out, swatchOut, ptr, cx, cy, autoScale, altitude, tileNum, minY, maxY, minX, maxX, { fixedSwatch: 2, edgeRatio: 0.88, minIslandPx: 20 });
+    ptr = sampleBinaryMaskLayer(mTriq,   imgData, qTriq,   out, swatchOut, ptr, cx, cy, autoScale, altitude, tileNum, minY, maxY, minX, maxX, { fixedSwatch: 3, edgeRatio: 0.94, minIslandPx: 14 });
+    ptr = sampleBinaryMaskLayer(mBark,   imgData, qBark,   out, swatchOut, ptr, cx, cy, autoScale, altitude, tileNum, minY, maxY, minX, maxX, { fixedSwatch: 0, edgeRatio: 0.85, minIslandPx: 24 });
+    // Keep canopy airy and uncluttered by filtering tiny leaf fragments and using balanced fill
+    ptr = sampleBinaryMaskLayer(mLeaves, imgData, Math.max(10, count - ptr), out, swatchOut, ptr, cx, cy, autoScale, altitude, tileNum, minY, maxY, minX, maxX, { fixedSwatch: 1, edgeRatio: 0.55, minIslandPx: 65 });
+    return ptr;
+  }
 
   if (tileNum === 9) {
     // Yule Log: 5 dedicated color layers so berries, golden bow, holly, flame, and log all pop crisply
@@ -593,12 +635,9 @@ function sampleLayeredTileToDrones(imgData, binary, out, count, swatchOut, cx, c
 
     const qBlade = Math.round(count * 0.27);
     const qHilt  = Math.round(count * 0.19);
-    // Add crisp center spine along blade for extra metallic definition
     const qSpine = Math.round(count * 0.04);
-    const qFlame = count - qBlade - qHilt - qSpine;
 
     ptr = sampleBinaryMaskLayer(mBlade, imgData, qBlade, out, swatchOut, ptr, cx, cy, autoScale, altitude, tileNum, minY, maxY, minX, maxX, { fixedSwatch: 0, edgeRatio: 0.88, minIslandPx: 14 });
-    // Center fuller spine from tip to crossguard
     for (let s = 0; s < qSpine && ptr < count; s++) {
       const sy = 104 + (s / Math.max(1, qSpine - 1)) * 238;
       out[ptr * 3]     = (256 - cx) * autoScale;
@@ -609,6 +648,45 @@ function sampleLayeredTileToDrones(imgData, binary, out, count, swatchOut, cx, c
     }
     ptr = sampleBinaryMaskLayer(mHilt,  imgData, qHilt,  out, swatchOut, ptr, cx, cy, autoScale, altitude, tileNum, minY, maxY, minX, maxX, { fixedSwatch: 4, edgeRatio: 0.86, minIslandPx: 12 });
     ptr = sampleBinaryMaskLayer(mFlame, imgData, Math.max(10, count - ptr), out, swatchOut, ptr, cx, cy, autoScale, altitude, tileNum, minY, maxY, minX, maxX, { edgeRatio: 0.74, minIslandPx: 20 });
+    return ptr;
+  }
+
+  if (tileNum === 22) {
+    // Freyja's Falcon: Dedicated 4-layer extraction so the Head/Beak/Throat, Chest Medallion, Crimson Feathers, and Sweeping Wings are super crisp!
+    const mHead      = new Uint8Array(512 * 512);
+    const mMedallion = new Uint8Array(512 * 512);
+    const mRed       = new Uint8Array(512 * 512);
+    const mWings     = new Uint8Array(512 * 512);
+
+    for (let y = 16; y < 496; y++) {
+      for (let x = 16; x < 496; x++) {
+        const idx = y * 512 + x;
+        if (!binary[idx]) continue;
+        const p4 = idx * 4;
+        const r = imgData[p4], g = imgData[p4 + 1], b = imgData[p4 + 2];
+        const hsv = rgbToHsv(r, g, b);
+        const hd = hsv.h;
+
+        if (x >= 210 && x <= 302 && y >= 140 && y <= 228) {
+          mHead[idx] = 1;
+        } else if (x >= 216 && x <= 296 && y > 228 && y <= 300 && !(hsv.s > 0.25 && (hd < 18 || hd >= 338))) {
+          mMedallion[idx] = 1;
+        } else if (hsv.s > 0.25 && (hd < 18 || hd >= 338)) {
+          mRed[idx] = 1;
+        } else {
+          mWings[idx] = 1;
+        }
+      }
+    }
+
+    const qHead = Math.round(count * 0.19);
+    const qMed  = Math.round(count * 0.14);
+    const qRed  = Math.round(count * 0.18);
+
+    ptr = sampleBinaryMaskLayer(mHead,      imgData, qHead, out, swatchOut, ptr, cx, cy, autoScale, altitude, tileNum, minY, maxY, minX, maxX, { edgeRatio: 0.88, minIslandPx: 10 });
+    ptr = sampleBinaryMaskLayer(mMedallion, imgData, qMed,  out, swatchOut, ptr, cx, cy, autoScale, altitude, tileNum, minY, maxY, minX, maxX, { edgeRatio: 0.86, minIslandPx: 14 });
+    ptr = sampleBinaryMaskLayer(mRed,       imgData, qRed,  out, swatchOut, ptr, cx, cy, autoScale, altitude, tileNum, minY, maxY, minX, maxX, { fixedSwatch: 2, edgeRatio: 0.82, minIslandPx: 20 });
+    ptr = sampleBinaryMaskLayer(mWings,     imgData, Math.max(10, count - ptr), out, swatchOut, ptr, cx, cy, autoScale, altitude, tileNum, minY, maxY, minX, maxX, { edgeRatio: 0.82, minIslandPx: 45 });
     return ptr;
   }
 
@@ -638,12 +716,44 @@ function sampleLayeredTileToDrones(imgData, binary, out, count, swatchOut, cx, c
 
     const qBow   = Math.round(count * 0.25);
     const qStars = Math.round(count * 0.25);
-    const qPine  = count - qBow - qStars;
 
     ptr = sampleBinaryMaskLayer(mBow,   imgData, qBow,   out, swatchOut, ptr, cx, cy, autoScale, altitude, tileNum, minY, maxY, minX, maxX, { fixedSwatch: 1, edgeRatio: 0.84, minIslandPx: 20 });
     ptr = sampleBinaryMaskLayer(mStars, imgData, qStars, out, swatchOut, ptr, cx, cy, autoScale, altitude, tileNum, minY, maxY, minX, maxX, { fixedSwatch: 2, edgeRatio: 0.86, minIslandPx: 18 });
-    // Slightly higher minIslandPx on pine needles filters tiny noisy specks so the wreath ring reads crisp & clean!
     ptr = sampleBinaryMaskLayer(mPine,  imgData, Math.max(10, count - ptr), out, swatchOut, ptr, cx, cy, autoScale, altitude, tileNum, minY, maxY, minX, maxX, { fixedSwatch: 0, edgeRatio: 0.82, minIslandPx: 55 });
+    return ptr;
+  }
+
+  if (tileNum === 34) {
+    // Yule Hunting Horn: Dedicated 3-layer extraction (Bold Golden Horn, Crisp Crimson Bow, Clean Uncluttered Pine Sprigs)
+    const mHorn = new Uint8Array(512 * 512);
+    const mBow  = new Uint8Array(512 * 512);
+    const mPine = new Uint8Array(512 * 512);
+
+    for (let y = 16; y < 496; y++) {
+      for (let x = 16; x < 496; x++) {
+        const idx = y * 512 + x;
+        if (!binary[idx]) continue;
+        const p4 = idx * 4;
+        const r = imgData[p4], g = imgData[p4 + 1], b = imgData[p4 + 2];
+        const hsv = rgbToHsv(r, g, b);
+        const hd = hsv.h;
+        if (hsv.s > 0.25 && (hd < 18 || hd >= 338)) {
+          mBow[idx] = 1;
+        } else if (hsv.s > 0.22 && hd >= 75 && hd < 168) {
+          mPine[idx] = 1;
+        } else {
+          mHorn[idx] = 1;
+        }
+      }
+    }
+
+    const qHorn = Math.round(count * 0.48);
+    const qBow  = Math.round(count * 0.30);
+
+    ptr = sampleBinaryMaskLayer(mHorn, imgData, qHorn, out, swatchOut, ptr, cx, cy, autoScale, altitude, tileNum, minY, maxY, minX, maxX, { fixedSwatch: 0, edgeRatio: 0.86, minIslandPx: 20 });
+    ptr = sampleBinaryMaskLayer(mBow,  imgData, qBow,  out, swatchOut, ptr, cx, cy, autoScale, altitude, tileNum, minY, maxY, minX, maxX, { fixedSwatch: 1, edgeRatio: 0.85, minIslandPx: 18 });
+    // Filter tiny needle specks & draw clean fronds along the two pine sprigs
+    ptr = sampleBinaryMaskLayer(mPine, imgData, Math.max(10, count - ptr), out, swatchOut, ptr, cx, cy, autoScale, altitude, tileNum, minY, maxY, minX, maxX, { fixedSwatch: 2, edgeRatio: 0.62, minIslandPx: 45 });
     return ptr;
   }
 
@@ -699,8 +809,8 @@ export function sampleImageToDrones(imgElement, out, count, swatchOut, scale = 0
   const cx = (minX + maxX) / 2;
   const cy = (minY + maxY) / 2;
 
-  // Use dedicated color-layer extractor for Tiles 9 (Yule Log), 21 (Flaming Sword), and 26 (Evergreen Wreath)
-  if (tileNum === 9 || tileNum === 21 || tileNum === 26) {
+  // Use dedicated color-layer extractor for World Tree (1), Yule Log (9), Flaming Sword (21), Falcon (22), Wreath (26), and Yule Horn (34)
+  if (tileNum === 1 || tileNum === 9 || tileNum === 21 || tileNum === 22 || tileNum === 26 || tileNum === 34) {
     let ptr = sampleLayeredTileToDrones(imgData, binary, out, count, swatchOut, cx, cy, autoScale, altitude, tileNum, minY, maxY, minX, maxX);
     while (ptr < count) {
       const srcIdx = Math.floor(ptr * 0.61803398875 * 997) % Math.max(1, ptr);
@@ -1041,9 +1151,9 @@ export function getSemanticSwatch(px, py, tileNum, minY = 0, maxY = 512, minX = 
       if (isYellow || hsv.v > 0.86) return 3;
       return 2;
     }
-    case 22: { // Freyja's Falcon: 0=Royal Blue Feathers, 1=Cyan Wing Trim, 2=Crimson Feathers, 3=Radiant Gold, 4=White Face
+    case 22: { // Freyja's Falcon: 0=Vibrant Blue Feathers, 1=Cyan Wing Trim, 2=Crimson Feathers, 3=Radiant Gold, 4=Crisp White Throat
       if (isRed) return 2;
-      if (isWhiteGray && hsv.v > 0.65) return 4;
+      if ((isWhiteGray && hsv.v > 0.65) || (hsv.s < 0.38 && hsv.v > 0.76 && py > 188 && py < 232 && px > 224 && px < 288)) return 4;
       if (isCyan) return 1;
       if (isBlue) return 0;
       return 3;
